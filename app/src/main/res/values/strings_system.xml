@@ -1,0 +1,17 @@
+<resources>
+    <!-- Inputs panel. -->
+    <string name="sys_inputs_title">Inputs</string>
+    <string name="sys_no_inputs">No inputs found</string>
+    <string name="sys_live_tv">Live TV</string>
+
+    <!-- Quick panel (Settings pill). -->
+    <string name="sys_quick_title">Settings</string>
+    <string name="sys_picture">Picture</string>
+    <string name="sys_sound">Sound</string>
+    <string name="sys_sound_output">Sound output</string>
+    <string name="sys_sleep_timer">Sleep timer</string>
+    <string name="sys_power">Power and energy</string>
+    <string name="sys_screensaver">Start screensaver</string>
+    <string name="sys_all_settings">All settings</string>
+    <string name="sys_launcher_settings">Launcher settings</string>
+</resources>
