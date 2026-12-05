@@ -144,6 +144,8 @@ class TileAdapter(
         private val fallback: View = view.findViewById(R.id.fallback)
         private val icon: ImageView = view.findViewById(R.id.icon)
         private val fallbackLabel: TextView = view.findViewById(R.id.fallbackLabel)
+        private val labelFocused = view.context.getColor(R.color.den_text)
+        private val labelRest = view.context.getColor(R.color.den_text_secondary)
         private val label: TextView = view.findViewById(R.id.label)
         private var tile: Tile? = null
         private var job: Job? = null
@@ -168,7 +170,8 @@ class TileAdapter(
             }
             view.setOnFocusChangeListener { _, focused ->
                 FocusAnim.scale(card, focused)
-                label.animate().alpha(if (focused) 1f else 0f).setDuration(FocusAnim.duration(label)).start()
+                // The name is always shown under the tile: white on the focused tile, softer on the others.
+                label.setTextColor(if (focused) labelFocused else labelRest)
             }
         }
 
@@ -267,7 +270,8 @@ class TileAdapter(
             card.scaleY = 1f
             card.translationZ = 0f
             label.animate().cancel()
-            label.alpha = 0f
+            label.alpha = 1f
+            label.setTextColor(labelRest)
         }
 
         fun stopAnimations() {

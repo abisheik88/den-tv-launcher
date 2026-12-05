@@ -47,6 +47,7 @@
             <TextView
                 android:id="@+id/fallbackLabel"
                 style="@style/Den.Text.Caption"
+                android:visibility="gone"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="5dp"
@@ -63,9 +64,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/home_label_gap"
-        android:alpha="0"
         android:ellipsize="end"
         android:gravity="center_horizontal"
         android:singleLine="true"
-        android:textColor="@color/den_text" />
+        android:textColor="@color/den_text_secondary" />
 </LinearLayout>
