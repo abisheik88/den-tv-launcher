@@ -21,6 +21,8 @@ data class StoreData(
     val enabledChannels: Set<Long> = emptySet(),
     /** Continue watching items removed by the user: item key -> its last engagement time when removed. */
     val dismissed: Map<String, Long> = emptyMap(),
+    /** Continue watching (and the big poster above it) on Home and in Search. Off: the user doesn't want it (2026-12-05). */
+    val showContinueWatching: Boolean = false,
     /** Apps whose items never show in Continue watching (Launcher settings, Continue watching). */
     val resumeHiddenApps: Set<String> = DEFAULT_RESUME_HIDDEN,
     val greetingName: String = DEFAULT_NAME,

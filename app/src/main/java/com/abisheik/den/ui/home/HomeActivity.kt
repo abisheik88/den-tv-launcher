@@ -68,6 +68,7 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     private lateinit var hero: Hero
     private lateinit var glow: HeroGlow
     private lateinit var providerWatcher: TvProviderWatcher
+    private var lastData: StoreData? = null
 
     /** Installed apps by package, from the last load. */
     private var appsByPkg: Map<String, AppEntry> = emptyMap()
@@ -126,7 +127,11 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         hero = Hero(heroContainer, rows.parent as View, den.imageLoader, logos)
         // The glow replaces the root's flat black (the window behind it is black too).
         glow = HeroGlow(heroContainer.parent as View, scope)
-        providerWatcher = TvProviderWatcher(this) { reload(refreshApps = false) }
+        // Provider changes matter only when Home shows something from the provider.
+        providerWatcher = TvProviderWatcher(this) {
+            val d = lastData
+            if (d == null || d.showContinueWatching || d.enabledChannels.isNotEmpty()) reload(refreshApps = false)
+        }
     }
 
     override fun onStart() {
@@ -200,11 +205,14 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         loadJob = scope.launch {
             val home = withContext(Dispatchers.IO) { loadHome(cached) }
             appsCache = home.apps
+            lastData = home.data
             topBar.setName(home.data.greetingName)
             appsByPkg = home.apps.associateBy { it.packageName }
             rowsAdapter.apps = appsByPkg
             val list = RowBuilder.build(home.apps, home.data, home.resume, home.channels)
-            rowsAdapter.submitList(PosterRules.withListingsPrompt(list, home.listingsAllowed)) { onRowsCommitted() }
+            // The "Allow TV listings" card stands in for Continue watching, so only while that is on.
+            val granted = home.listingsAllowed || !home.data.showContinueWatching
+            rowsAdapter.submitList(PosterRules.withListingsPrompt(list, granted)) { onRowsCommitted() }
         }
     }
 
@@ -217,7 +225,9 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         val data = runCatching { den.store.load() }.getOrDefault(StoreData())
         val allowed = checkSelfPermission(READ_TV_LISTINGS) == PackageManager.PERMISSION_GRANTED
         val resume = async {
-            if (allowed) runCatching { den.watchNext.load() }.getOrDefault(emptyList()) else emptyList<ResumeItem>()
+            // Not read at all while Continue watching is off.
+            if (allowed && data.showContinueWatching) runCatching { den.watchNext.load() }.getOrDefault(emptyList())
+            else emptyList<ResumeItem>()
         }
         val channels = if (allowed && data.enabledChannels.isNotEmpty()) {
             runCatching { den.channels.channels() }.getOrDefault(emptyList())

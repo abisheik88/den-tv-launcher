@@ -150,12 +150,12 @@ class SearchActivity : Activity(), TileCallbacks {
     /** Apps first (they're quick), so typing finds them at once; then Continue watching and every channel's programmes. */
     private fun load() {
         scope.launch {
-            val media = async(Dispatchers.IO) { loadMedia() }
             val (apps, data) = withContext(Dispatchers.IO) {
                 val all = runCatching { den.apps.load() }.getOrDefault(emptyList())
                 val data = runCatching { den.store.load() }.getOrDefault(StoreData())
                 RowBuilder.grid(all, data) to data
             }
+            val media = async(Dispatchers.IO) { loadMedia(withResume = data.showContinueWatching) }
             appsByPkg = apps.associateBy { it.packageName }
             catalog = withContext(Dispatchers.Default) { SearchCatalog.build(apps, data) }
             scheduleSearch(0)
@@ -166,8 +166,8 @@ class SearchActivity : Activity(), TileCallbacks {
         }
     }
 
-    private suspend fun loadMedia(): Pair<List<ResumeItem>, List<ProgramItem>> = withContext(Dispatchers.IO) {
-        val resume = async { runCatching { den.watchNext.load() }.getOrDefault(emptyList()) }
+    private suspend fun loadMedia(withResume: Boolean): Pair<List<ResumeItem>, List<ProgramItem>> = withContext(Dispatchers.IO) {
+        val resume = async { if (withResume) runCatching { den.watchNext.load() }.getOrDefault(emptyList()) else emptyList() }
         val channels = runCatching { den.channels.channels() }.getOrDefault(emptyList())
         val programs = channels
             .map { c -> async { runCatching { den.channels.programs(c.id, PROGRAMS_PER_CHANNEL) }.getOrDefault(emptyList()) } }

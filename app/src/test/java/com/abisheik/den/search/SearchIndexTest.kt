@@ -85,7 +85,7 @@ class SearchIndexTest {
     @Test fun catalogLeavesOutHiddenAppsAndTheirMedia() {
         val catalog = SearchCatalog.build(
             apps = listOf(app("a", "Anime Hub"), app("h", "Anime Secret")),
-            data = StoreData(hidden = setOf("h")),
+            data = StoreData(hidden = setOf("h"), showContinueWatching = true),
             resume = listOf(resume("h/1", "Anime show", 5, pkg = "h"), resume("a/1", "Anime film", 4, pkg = "a")),
             programs = listOf(program("h/2", "Anime clip", pkg = "h"), program("a/2", "Anime trailer", pkg = "a")),
         )
@@ -97,7 +97,7 @@ class SearchIndexTest {
 
     @Test fun catalogSearchesEveryResumeItemNewestFirstAndHonoursDismissed() {
         val items = (1..43).map { resume("p/$it", "Show $it", engaged = it.toLong()) }
-        val catalog = SearchCatalog.build(emptyList(), StoreData(dismissed = mapOf("p/43" to 43L)), resume = items)
+        val catalog = SearchCatalog.build(emptyList(), StoreData(dismissed = mapOf("p/43" to 43L), showContinueWatching = true), resume = items)
         val hits = catalog.search("show").resume
         assertEquals(SearchIndex.MAX_PER_ROW, hits.size)
         assertEquals("Show 42", hits.first().title)
@@ -106,7 +106,7 @@ class SearchIndexTest {
     }
 
     @Test fun dismissedItemReturnsWhenRepublishedNewer() {
-        val catalog = SearchCatalog.build(emptyList(), StoreData(dismissed = mapOf("p/1" to 10L)), resume = listOf(resume("p/1", "Dune", 11)))
+        val catalog = SearchCatalog.build(emptyList(), StoreData(dismissed = mapOf("p/1" to 10L), showContinueWatching = true), resume = listOf(resume("p/1", "Dune", 11)))
         assertEquals(1, catalog.search("dune").resume.size)
     }
 
@@ -125,5 +125,10 @@ class SearchIndexTest {
 
     @Test fun emptyCatalog() {
         assertTrue(SearchCatalog.EMPTY.search("x").isEmpty)
+    }
+
+    @Test fun noContinueWatchingInSearchWhileItIsOff() {
+        val catalog = SearchCatalog.build(emptyList(), StoreData(), resume = listOf(resume("p/1", "Dune", 11)))
+        assertEquals(0, catalog.search("dune").resume.size)
     }
 }

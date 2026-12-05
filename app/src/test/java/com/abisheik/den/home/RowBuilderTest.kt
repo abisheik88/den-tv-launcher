@@ -55,16 +55,21 @@ class RowBuilderTest {
         val channel = ChannelInfo(5, "yt", "Recommended")
         val rows = RowBuilder.build(
             apps,
-            data.copy(groups = listOf(AppGroup("Fun", listOf("vlc"))), enabledChannels = setOf(5)),
+            data.copy(groups = listOf(AppGroup("Fun", listOf("vlc"))), enabledChannels = setOf(5), showContinueWatching = true),
             resume = listOf(resume("r1")),
             channels = listOf(ChannelPrograms(channel, listOf(program("x"))), ChannelPrograms(ChannelInfo(6, "yt", "Off"), listOf(program("y")))),
         )
         assertEquals(listOf(RowBuilder.CONTINUE, RowBuilder.YOUR_APPS, "channel:5", "group:Fun", RowBuilder.ALL_APPS), rows.map { it.id })
     }
 
+    @Test fun continueWatchingIsOffByDefault() {
+        val rows = RowBuilder.build(apps, StoreData(), resume = listOf(resume("a")))
+        assertTrue(rows.none { it is ResumeRow })
+    }
+
     @Test fun continueWatchingSkipsAppsTheUserTurnedOff() {
         val items = listOf(resume("a", pkg = "cr", t = 3), resume("b", pkg = "yt", t = 2))
-        val rows = RowBuilder.build(apps, data.copy(resumeHiddenApps = setOf("cr")), resume = items)
+        val rows = RowBuilder.build(apps, data.copy(showContinueWatching = true, resumeHiddenApps = setOf("cr")), resume = items)
         assertEquals(listOf("b"), (rows.first() as ResumeRow).items.map { it.key })
     }
 

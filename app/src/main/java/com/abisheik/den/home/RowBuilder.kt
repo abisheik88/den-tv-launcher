@@ -21,7 +21,7 @@ object RowBuilder {
         val byPkg = visible.associateBy { it.packageName }
         val rows = mutableListOf<HomeRow>()
 
-        val resumeItems = ResumeRules.visible(resume, data.dismissed)
+        val resumeItems = if (!data.showContinueWatching) emptyList() else ResumeRules.visible(resume, data.dismissed)
             .filter { it.packageName !in data.hidden && it.packageName !in data.resumeHiddenApps }
         if (resumeItems.isNotEmpty()) rows += ResumeRow(resumeItems)
 

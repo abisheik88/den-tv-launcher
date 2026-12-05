@@ -36,6 +36,10 @@ object SettingsEdits {
     fun removeFromGroup(data: StoreData, name: String, pkg: String): StoreData =
         data.copy(groups = data.groups.map { g -> if (g.name == name) g.copy(packages = g.packages - pkg) else g })
 
+    /** Continue watching (and the big poster) on Home and in Search. */
+    fun setShowContinueWatching(data: StoreData, on: Boolean): StoreData =
+        if (data.showContinueWatching == on) data else data.copy(showContinueWatching = on)
+
     /** Shows ([on]) or hides [pkg]'s items in Continue watching. */
     fun setResumeApp(data: StoreData, pkg: String, on: Boolean): StoreData {
         val hidden = if (on) data.resumeHiddenApps - pkg else data.resumeHiddenApps + pkg

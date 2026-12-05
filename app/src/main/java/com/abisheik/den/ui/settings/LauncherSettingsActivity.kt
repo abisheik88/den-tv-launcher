@@ -71,15 +71,16 @@ class LauncherSettingsActivity : Activity() {
     private fun load() {
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
+                val stored = runCatching { den.store.load() }.getOrDefault(StoreData())
                 Loaded(
                     apps = runCatching { den.apps.load() }.getOrDefault(emptyList()).associateBy { it.packageName },
                     channels = runCatching { den.channels.channels() }.getOrDefault(emptyList()),
-                    resumeApps = runCatching { den.watchNext.load().map { it.packageName }.distinct() }.getOrDefault(emptyList()),
+                    resumeApps = if (stored.showContinueWatching) loadResumeApps() else emptyList(),
                     version = runCatching {
                         @Suppress("DEPRECATION")
                         packageManager.getPackageInfo(packageName, 0).versionName
                     }.getOrNull().orEmpty(),
-                    data = runCatching { den.store.load() }.getOrDefault(StoreData()),
+                    data = stored,
                 )
             }
             apps = loaded.apps
@@ -90,6 +91,9 @@ class LauncherSettingsActivity : Activity() {
             render()
         }
     }
+
+    private fun loadResumeApps(): List<String> =
+        runCatching { den.watchNext.load().map { it.packageName }.distinct() }.getOrDefault(emptyList())
 
     private class Loaded(
         val apps: Map<String, AppEntry>,
@@ -129,8 +133,12 @@ class LauncherSettingsActivity : Activity() {
         }
 
         out += SettingsItem.Header("h:resume", getString(R.string.settings_resume))
-        val resumePkgs = (resumeApps + d.resumeHiddenApps).distinct().filter { it in apps }.sortedBy { label(it).lowercase() }
-        if (resumePkgs.isEmpty()) out += SettingsItem.Note("n:resume", getString(R.string.settings_resume_none))
+        out += SettingsItem.Row(
+            "cw:master", getString(R.string.settings_resume_show),
+            SettingsAction.ResumeMaster(d.showContinueWatching), toggle = d.showContinueWatching,
+        )
+        val resumePkgs = if (!d.showContinueWatching) emptyList()
+            else (resumeApps + d.resumeHiddenApps).distinct().filter { it in apps }.sortedBy { label(it).lowercase() }
         resumePkgs.forEach { pkg ->
             val on = pkg !in d.resumeHiddenApps
             out += SettingsItem.Row("cw:$pkg", label(pkg), SettingsAction.ResumeApp(pkg, on), toggle = on)
@@ -189,6 +197,14 @@ class LauncherSettingsActivity : Activity() {
             }
             is SettingsAction.Group -> data?.groups?.firstOrNull { it.name == a.name }?.let(::groupMenu)
             is SettingsAction.Unhide -> edit { SettingsEdits.unhide(it, a.pkg) }
+            is SettingsAction.ResumeMaster -> {
+                val on = !(data ?: return).showContinueWatching
+                edit { SettingsEdits.setShowContinueWatching(it, on) }
+                if (on && resumeApps.isEmpty()) scope.launch {
+                    resumeApps = withContext(Dispatchers.IO) { loadResumeApps() }
+                    render()
+                }
+            }
             is SettingsAction.ResumeApp -> {
                 val on = a.pkg in (data ?: return).resumeHiddenApps
                 edit { SettingsEdits.setResumeApp(it, a.pkg, on) }

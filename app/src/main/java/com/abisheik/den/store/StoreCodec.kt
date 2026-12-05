@@ -21,6 +21,7 @@ object StoreCodec {
             .put("groups", groups)
             .put("enabledChannels", JSONArray(data.enabledChannels.sorted()))
             .put("dismissed", dismissed)
+            .put("showContinueWatching", data.showContinueWatching)
             .put("resumeHiddenApps", JSONArray(data.resumeHiddenApps.sorted()))
             .put("greetingName", data.greetingName)
             .toString(2)
@@ -44,6 +45,7 @@ object StoreCodec {
                 ?: d.enabledChannels,
             dismissed = json.optJSONObject("dismissed")?.let { o -> o.keys().asSequence().associateWith { o.getLong(it) } }
                 ?: d.dismissed,
+            showContinueWatching = if (json.has("showContinueWatching")) json.getBoolean("showContinueWatching") else d.showContinueWatching,
             resumeHiddenApps = json.strings("resumeHiddenApps")?.toSet() ?: d.resumeHiddenApps,
             greetingName = if (json.has("greetingName")) json.getString("greetingName") else d.greetingName,
         )

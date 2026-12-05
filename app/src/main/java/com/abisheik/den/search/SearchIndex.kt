@@ -127,7 +127,7 @@ class SearchCatalog private constructor(
             val shownResume = resume
                 .filter { it.packageName !in hidden }
                 .filter { item -> data.dismissed[item.key]?.let { item.lastEngagementMs > it } ?: true }
-                .filter { it.packageName !in data.resumeHiddenApps }
+                .filter { data.showContinueWatching && it.packageName !in data.resumeHiddenApps }
                 .sortedByDescending { it.lastEngagementMs }
                 .distinctBy { it.key }
             // An app often lists a title in more than one of its channels: show it once.
