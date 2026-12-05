@@ -287,7 +287,204 @@ no androidx.tvprovider dependency).
    - Run a provider probe: counts per package from Den's log.
 4. Make Den Home, then do a reboot test. Keep `com.gathin.tvhome` installed as the fallback.
 
-## Tasks D1–D3
+## Phase C results (lead, 2026-12-05)
 
-These are briefed after Phase C, against the merged code: D1 hero + Continue watching + app rows UI, D2 hold-OK
-menus + move mode + groups, D3 search + launcher settings. Their briefs are added here before they start.
+- Merged B1–B4: 87 tests pass. Release APK ~600 KB.
+- On the TV:
+  - Home looks clean.
+  - D-pad from every edge is correct.
+  - Cold start is 995 ms; memory is 52.5 MB PSS after scrolling every row and opening the grid.
+  - The Inputs panel lists HDMI 1–4 and Live TV, and switching works.
+  - The Quick panel shows all 8 rows; Sleep timer, Bluetooth and Back return to Den.
+  - The TV boots into Den when Den is Home.
+- Fixed:
+  - Blank tiles after a fast scroll (TileAdapter.onFailedToRecycleView).
+  - Back from a settings page walked old Settings pages (`Shortcuts.settingsPage` adds CLEAR_TASK).
+- **User requirement:** Den becomes Home only after every feature and every app has passed a full test, with
+  the user's OK. Until then `com.gathin.tvhome` stays Home and Den is opened with `am start`.
+- Provider probe, read by Den (counts only):
+  - Watch Next: 43 rows (Nuvio 27, JioHotstar 10, Crunchyroll 3, Prime Video 3). **YouTube publishes none.**
+  - Preview channels: 7 (Prime Video, JioHotstar, Crunchyroll, Nuvio, Stremio, VLC, TV Browser), with 9–27
+    programmes each.
+
+## Phase D global notes (on top of the global constraints)
+
+- The user's foremost requirements: **everything looks clean, every feature is seamless, performance is the
+  best, and nothing breaks.**
+  - Test your logic with JVM tests.
+  - Never drop focus.
+  - Never block the main thread.
+  - Never leak a Coil request or a coroutine.
+- Shared additions in main (read-only for tasks):
+  - `ui/TextPrompt.kt`: one text field in a panel.
+  - `ui/menu/HomeMenus.kt`: a contract stub, owned and implemented by D2.
+  - `ui/tiles/OpenApp.kt`: opens an app and records recents.
+- `HomeActivity.kt` is edited by D1 (major) and D2 (small hooks only). D2 keeps its edits to clearly marked
+  `// D2` blocks; the lead merges.
+
+## Task D1: Hero, Continue watching and app rows
+
+**Owns:**
+- `ui/home/HomeActivity.kt` (data and hero wiring), `ui/home/RowsAdapter.kt` (new holders)
+- new `ui/home/Hero.kt`, new `ui/posters/*` (PosterAdapter etc.), new `ui/home/OpenMedia.kt`
+- `res/layout/home_hero.xml`, `home_poster*.xml`, `home_row_posters.xml`, `res/values/strings_media.xml`,
+  `res/drawable/home_*`
+- tests under `test/.../ui/posters/` and `test/.../ui/home/`
+
+**Build:**
+- [ ] **Data:**
+  - Remove the `PROBE` lines in `HomeActivity.reload()`.
+  - Load on IO in `reload()`: apps; store; `den.watchNext.load()`; `den.channels.channels()`; then
+    `den.channels.programs(id)` **only for channels in `data.enabledChannels`**.
+  - Build `ChannelPrograms` and submit `RowBuilder.build(apps, data, resume, channels)`.
+  - `TvProviderWatcher(this) { reload() }`: start in `onStart`, stop in `onStop`.
+- [ ] **Rows:**
+  - `RowsAdapter` gets holders for `ResumeRow` and `ProgramsRow`, each a titled horizontal list using a new
+    `PosterAdapter` (ListAdapter, stable keys = item key).
+  - A `ProgramsRow` title is "<app label> · <channel name>", or just the app label when the name is blank.
+- [ ] **Poster card:**
+  - A 16:9 `den_poster_w` × `den_poster_h` card, or for programme posters with `aspect < 1`, height
+    `den_poster_h` and width = height × aspect.
+  - `den_card_bg` with the `den_tile_focus` ring, focus scale `FocusAnim.POSTER_SCALE`, and the title below the
+    card fading in on focus (as tiles do).
+  - Resume cards get a 3dp progress bar at the bottom (`den_progress` on `den_progress_track`).
+  - The image loads with Coil (`imageLoader` from `DenApp`) **sized to the view** and RGB_565, with a ~150 ms
+    crossfade. Dispose the request in `onViewRecycled`.
+  - No image or a failed load: a coloured card with the app's small logo and the title (2 lines, ellipsized).
+- [ ] **Hero** (`heroContainer`, `den_hero_h`):
+  - Shows the focused Continue watching item:
+    - the large image (`heroUri`, Coil, max 1280×720, RGB_565), with a left-to-right black gradient scrim over
+      its left half;
+    - the title (`Den.Text.Display`, 2 lines max);
+    - the subtitle or "12 min left" (`Den.Text.Body`);
+    - the app's small logo;
+    - a non-focusable "▶ Resume" chip (OK on the card resumes).
+  - Hero updates start 150 ms after focus settles; cancel the previous request.
+  - When focus is on the Continue watching row or the top bar, the hero is expanded. When focus moves to rows
+    below, it collapses to `den_hero_band_h`, keeping only the title, animated over `den_motion_move`.
+  - With no Continue watching row, the hero is gone. **This differs from the spec:** banner art is too
+    low-resolution for a hero.
+  - Expanding and collapsing must keep the focused row in view and never move focus.
+- [ ] **Glow:** a soft radial gradient behind the content (one GradientDrawable, no blur). Its colour is the
+  Palette dominant colour of the focused poster's already-loaded small bitmap (computed off the main thread),
+  animated over `den_motion_fade`, at about 35% alpha.
+- [ ] **Open** (`OpenMedia`):
+  - `Intent.parseUri(intentUri, Intent.URI_INTENT_SCHEME)` + `FLAG_ACTIVITY_NEW_TASK`.
+  - If that throws or doesn't resolve, the publishing package's leanback launch intent.
+  - Record recents through the store, as `OpenApp` does.
+- [ ] **Hold OK:** on a resume card, `HomeMenus(this) { reload() }.forResume(item)`; on a programme card,
+  `forProgram(row, item)`.
+- [ ] **No permission:** when `READ_TV_LISTINGS` isn't granted (`checkSelfPermission`), the Continue watching
+  row shows one card, "Allow TV listings", which opens Den's App info page.
+- [ ] **Remote:**
+  - D-pad rules and edge stops in the new rows are identical to the app rows. Reuse B1's navigation
+    (`HomeNav`, the row/focus helpers) rather than writing a second system.
+  - Up/Down between rows of different card widths lands on the closest card centre.
+- [ ] **Unit tests:** row title rule, poster width for each aspect, the minutes-left text, intent fallback choice
+  (pure helper), and the hero expand/collapse decision (pure helper).
+- [ ] Build, test, commit `home: hero, Continue watching and app rows`.
+
+## Task D2: Hold-OK menus, move mode and groups
+
+**Owns:**
+- `ui/menu/HomeMenus.kt` (implement it; keep the public signatures)
+- new `ui/menu/*`, new `ui/home/MoveMode.kt`
+- `ui/tiles/TileAdapter.kt` (move-mode look only)
+- small `// D2` hooks in `ui/home/HomeActivity.kt`
+- `res/values/strings_menu.xml`, `res/drawable/menu_*`
+- tests under `test/.../ui/menu/`
+
+**Uses:** `SidePanel`, `TextPrompt`, `Shortcuts.settingsPage`, `Store.update`, `StoreData` (`dock`, `pinned`,
+`hidden`, `groups`, `enabledChannels`, `dismissed`).
+
+**Build:**
+- [ ] **`forApp(app, rowId, onMove)`:** a SidePanel titled with the app's label, with rows (each with its own
+  white Material icon):
+  - **Open**
+  - **Move** (only in `RowBuilder.YOUR_APPS` and `group:*` rows)
+  - **Pin to Your apps** / **Remove from Your apps** (pinned or dock apps; removing a dock app drops it from
+    `dock`)
+  - **Add to group** (a second panel: existing groups, plus "New group…" through `TextPrompt`)
+  - **Remove from this group** (in `group:*` rows)
+  - **Hide** (adds to `hidden`)
+  - **App info** (`ACTION_APPLICATION_DETAILS_SETTINGS` + `package:` URI via `Shortcuts.settingsPage`)
+  - **Uninstall** (only when `app.userInstalled`: `Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))`)
+
+  Every store change goes through `store.update` on IO, then `onChanged()` on the main thread.
+- [ ] **`forResume(item)`:** Open app (launch the package); Remove from Continue watching (puts
+  `dismissed[item.key] = item.lastEngagementMs`).
+- [ ] **`forProgram(row, item)`:** Open app; Hide this row (removes `row.channel.id` from `enabledChannels`).
+- [ ] **Move mode** (`MoveMode` + TileAdapter look):
+  - The chosen tile gets a distinct look: lifted, with a pulsing outline, or arrows on both sides, using design
+    tokens.
+  - Left/Right swap it with its neighbour live in the row (adapter move, no flicker; focus stays on the
+    moving tile).
+  - OK or Back ends move mode and saves the order:
+    - in Your apps, the new order of the dock+pinned part is saved as `dock` = that order and `pinned` = empty
+      (recents are not movable and stay after them);
+    - in a group, the group's `packages`.
+  - Up and Down are ignored while moving.
+  - Home (`onNewIntent`) ends move mode and saves.
+- [ ] **HomeActivity hooks** (`// D2` blocks only):
+  - a `menus` field;
+  - the `onAppLongPress` body (find the row id from the tile's row);
+  - a move-mode check at the top of `dispatchKeyEvent` and in `onNewIntent`.
+- [ ] **Unit tests (pure helpers):** the reorder result for Your apps and for groups; pin/unpin/remove-from-dock
+  rules; add/remove group membership; creating a group with a duplicate name (reuse the existing group);
+  dismiss and hide-row edits.
+- [ ] Build, test, commit `menu: hold-OK menus, move mode and groups`.
+
+## Task D3: Search and Launcher settings
+
+**Owns:**
+- `ui/search/*` (SearchActivity and helpers), new pure `search/SearchIndex.kt`
+- `ui/settings/*` (LauncherSettingsActivity and helpers)
+- `res/layout/search_*.xml`, `settings_*.xml`, `res/values/strings_search.xml`, `strings_settings.xml`,
+  `res/drawable/search_*`, `settings_*`
+- tests under `test/.../search/` and `test/.../ui/settings/`
+
+**Uses:** `DenApp` (`apps`, `store`, `watchNext`, `channels`, `art`, `imageLoader`), `TileAdapter` (read-only),
+`OpenApp`, `TextPrompt`, `SidePanel`, `RowBuilder.grid`.
+
+**Build:**
+- [ ] **Search:**
+  - Layout: a query field at the top (`Den.Text.Display`-sized typed text, placeholder "Search your TV"), with the
+    on-screen keyboard shown. Results update as you type, debounced 150 ms, computed off the main thread.
+  - Result rows:
+    - **Apps:** label matches, using TileAdapter tiles.
+    - **Continue watching:** title matches.
+    - **From your apps:** programme titles from **all** preview channels.
+    - Media results use your own simple poster cards: Coil sized to the view, the title below. D1's
+      PosterAdapter isn't available to you.
+  - Matching (`SearchIndex`, pure): case- and accent-insensitive; whole-word prefix matches rank before
+    substring matches; at most 20 per row.
+  - Data loads once when Search opens; local only, no network search.
+  - D-pad: Down from the field into the results, Up from the first result row back to the field.
+  - OK opens an app (via `OpenApp`) or a media item (its intent URI, falling back to the app). Back closes Search.
+- [ ] **Launcher settings:** a full-screen, D-pad-friendly list with section headers, in Den's look:
+  - **App rows:** one toggle row per preview channel, "<app label> · <channel name>", on/off from
+    `enabledChannels`. Changes are saved immediately.
+  - **Groups:** each group with rename (`TextPrompt`), delete, and remove-an-app (a SidePanel of its apps).
+  - **Hidden apps:** each hidden app with Unhide.
+  - **Greeting name:** `TextPrompt`; blank shows the greeting without a name.
+  - **About:** Den version, and the command to switch back to the previous launcher.
+  - Store writes go through `store.update` on IO. Den's Home reloads in its own `onStart`, so nothing else is
+    needed.
+- [ ] **Unit tests:** `SearchIndex` ranking and normalisation; the channel toggle edit; the group rename/delete
+  edits.
+- [ ] Build, test, commit `search: search screen; settings: launcher settings`.
+
+## Phase E (lead): merge D, full acceptance test, then the switch-over
+
+Run a written checklist on the TV before Den becomes Home:
+- every screen (screenshots);
+- D-pad from every edge on every row type;
+- **every installed app** opened from Den, then returning to Den;
+- Continue watching resumes the right episode (Nuvio, JioHotstar, Crunchyroll, Prime Video);
+- app rows open their items;
+- panels and menus; move mode; groups; search; settings;
+- memory (< 80 MB) and cold start (< 1 s);
+- screensaver: push the pictures, select DenDream, run it;
+- the user checks with the real remote: volume ramp, mic, Input, Netflix, Back, Home.
+
+Then show the user and switch Home only with their OK.
