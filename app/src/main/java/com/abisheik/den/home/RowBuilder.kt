@@ -21,7 +21,8 @@ object RowBuilder {
         val byPkg = visible.associateBy { it.packageName }
         val rows = mutableListOf<HomeRow>()
 
-        val resumeItems = ResumeRules.visible(resume, data.dismissed).filter { it.packageName !in data.hidden }
+        val resumeItems = ResumeRules.visible(resume, data.dismissed)
+            .filter { it.packageName !in data.hidden && it.packageName !in data.resumeHiddenApps }
         if (resumeItems.isNotEmpty()) rows += ResumeRow(resumeItems)
 
         // Exactly the user's choice: the dock, then apps they pinned. (Recents are tracked for search, not shown here.)

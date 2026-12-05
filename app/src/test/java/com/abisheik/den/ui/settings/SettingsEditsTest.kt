@@ -77,4 +77,11 @@ class SettingsEditsTest {
         assertEquals("Sam", SettingsEdits.setGreetingName(StoreData(), "  Sam ").greetingName)
         assertEquals("", SettingsEdits.setGreetingName(StoreData(), "   ").greetingName)
     }
+
+    @Test fun resumeAppToggle() {
+        val d = com.abisheik.den.store.StoreData(resumeHiddenApps = setOf("cr"))
+        org.junit.Assert.assertEquals(emptySet<String>(), SettingsEdits.setResumeApp(d, "cr", true).resumeHiddenApps)
+        org.junit.Assert.assertEquals(setOf("cr", "nv"), SettingsEdits.setResumeApp(d, "nv", false).resumeHiddenApps)
+        org.junit.Assert.assertSame(d, SettingsEdits.setResumeApp(d, "nv", true))
+    }
 }

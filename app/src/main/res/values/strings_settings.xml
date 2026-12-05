@@ -4,6 +4,8 @@
 
     <string name="settings_rows">App rows</string>
     <string name="settings_rows_none">No app has published a row yet</string>
+    <string name="settings_resume">Continue watching</string>
+    <string name="settings_resume_none">No app has anything to continue yet</string>
     <string name="settings_channel_row">%1$s · %2$s</string>
 
     <string name="settings_groups">Groups</string>

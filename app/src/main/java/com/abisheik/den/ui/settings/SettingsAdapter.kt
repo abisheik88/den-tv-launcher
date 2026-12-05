@@ -15,6 +15,7 @@ sealed interface SettingsAction {
     data class Channel(val id: Long, val on: Boolean) : SettingsAction
     data class Group(val name: String) : SettingsAction
     data class Unhide(val pkg: String) : SettingsAction
+    data class ResumeApp(val pkg: String, val on: Boolean) : SettingsAction
     data object GreetingName : SettingsAction
     /** An information row: focusable so the list can scroll to it, but it does nothing. */
     data object None : SettingsAction

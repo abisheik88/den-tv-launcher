@@ -91,6 +91,10 @@ object MenuEdits {
         data.copy(dismissed = data.dismissed + (key to lastEngagementMs))
 
     /** "Hide this row": the channel is no longer shown on Home. */
+    /** Keeps every item from [pkg] out of Continue watching (undo in Launcher settings, Continue watching). */
+    fun hideResumeApp(data: StoreData, pkg: String): StoreData =
+        if (pkg in data.resumeHiddenApps) data else data.copy(resumeHiddenApps = data.resumeHiddenApps + pkg)
+
     fun hideRow(data: StoreData, channelId: Long): StoreData =
         data.copy(enabledChannels = data.enabledChannels - channelId)
 

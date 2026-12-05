@@ -62,6 +62,16 @@ class RowBuilderTest {
         assertEquals(listOf(RowBuilder.CONTINUE, RowBuilder.YOUR_APPS, "channel:5", "group:Fun", RowBuilder.ALL_APPS), rows.map { it.id })
     }
 
+    @Test fun continueWatchingSkipsAppsTheUserTurnedOff() {
+        val items = listOf(resume("a", pkg = "cr", t = 3), resume("b", pkg = "yt", t = 2))
+        val rows = RowBuilder.build(apps, data.copy(resumeHiddenApps = setOf("cr")), resume = items)
+        assertEquals(listOf("b"), (rows.first() as ResumeRow).items.map { it.key })
+    }
+
+    @Test fun crunchyrollIsOffByDefault() {
+        assertTrue("com.crunchyroll.crunchyroid" in StoreData().resumeHiddenApps)
+    }
+
     @Test fun emptyRowsAreNotShown() {
         val rows = RowBuilder.build(apps, StoreData(dock = emptyList()), channels = listOf(ChannelPrograms(ChannelInfo(5, "yt", "R"), emptyList())))
         assertEquals(listOf(RowBuilder.ALL_APPS), rows.map { it.id })

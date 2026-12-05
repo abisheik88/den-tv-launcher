@@ -18,4 +18,5 @@
     <string name="menu_open_app">Open app</string>
     <string name="menu_remove_resume">Remove from Continue watching</string>
     <string name="menu_hide_row">Hide this row</string>
+    <string name="menu_hide_resume_app">Hide this app from Continue watching</string>
 </resources>

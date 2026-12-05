@@ -55,6 +55,9 @@ class HomeMenus(private val activity: Activity, private val onChanged: () -> Uni
             .row(text(R.string.menu_remove_resume), R.drawable.menu_ic_remove) {
                 edit { MenuEdits.dismiss(it, item.key, item.lastEngagementMs) }
             }
+            .row(text(R.string.menu_hide_resume_app), R.drawable.menu_ic_hide) {
+                edit { MenuEdits.hideResumeApp(it, item.packageName) }
+            }
             .show()
     }
 

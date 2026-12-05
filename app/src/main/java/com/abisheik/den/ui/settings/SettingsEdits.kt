@@ -36,6 +36,12 @@ object SettingsEdits {
     fun removeFromGroup(data: StoreData, name: String, pkg: String): StoreData =
         data.copy(groups = data.groups.map { g -> if (g.name == name) g.copy(packages = g.packages - pkg) else g })
 
+    /** Shows ([on]) or hides [pkg]'s items in Continue watching. */
+    fun setResumeApp(data: StoreData, pkg: String, on: Boolean): StoreData {
+        val hidden = if (on) data.resumeHiddenApps - pkg else data.resumeHiddenApps + pkg
+        return if (hidden == data.resumeHiddenApps) data else data.copy(resumeHiddenApps = hidden)
+    }
+
     fun unhide(data: StoreData, pkg: String): StoreData =
         if (pkg in data.hidden) data.copy(hidden = data.hidden - pkg) else data
 

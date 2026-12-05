@@ -21,11 +21,15 @@ data class StoreData(
     val enabledChannels: Set<Long> = emptySet(),
     /** Continue watching items removed by the user: item key -> its last engagement time when removed. */
     val dismissed: Map<String, Long> = emptyMap(),
+    /** Apps whose items never show in Continue watching (Launcher settings, Continue watching). */
+    val resumeHiddenApps: Set<String> = DEFAULT_RESUME_HIDDEN,
     val greetingName: String = DEFAULT_NAME,
 ) {
     companion object {
         const val MAX_RECENTS = 10
         const val DEFAULT_NAME = "Abisheik"
+        /** The user's choice (2026-12-05): no Crunchyroll in Continue watching. */
+        val DEFAULT_RESUME_HIDDEN = setOf("com.crunchyroll.crunchyroid")
         val DEFAULT_DOCK = listOf(
             "com.google.android.youtube.tv",
             "com.amazon.amazonvideo.livingroom",

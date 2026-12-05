@@ -41,6 +41,7 @@ class LauncherSettingsActivity : Activity() {
     private var data: StoreData? = null
     private var apps: Map<String, AppEntry> = emptyMap()
     private var channels: List<ChannelInfo> = emptyList()
+    private var resumeApps: List<String> = emptyList()
     private var version: String = ""
     private var firstFocusDone = false
     private var lastPosition = 0
@@ -73,6 +74,7 @@ class LauncherSettingsActivity : Activity() {
                 Loaded(
                     apps = runCatching { den.apps.load() }.getOrDefault(emptyList()).associateBy { it.packageName },
                     channels = runCatching { den.channels.channels() }.getOrDefault(emptyList()),
+                    resumeApps = runCatching { den.watchNext.load().map { it.packageName }.distinct() }.getOrDefault(emptyList()),
                     version = runCatching {
                         @Suppress("DEPRECATION")
                         packageManager.getPackageInfo(packageName, 0).versionName
@@ -82,6 +84,7 @@ class LauncherSettingsActivity : Activity() {
             }
             apps = loaded.apps
             channels = loaded.channels
+            resumeApps = loaded.resumeApps
             version = loaded.version
             data = loaded.data
             render()
@@ -91,6 +94,7 @@ class LauncherSettingsActivity : Activity() {
     private class Loaded(
         val apps: Map<String, AppEntry>,
         val channels: List<ChannelInfo>,
+        val resumeApps: List<String>,
         val version: String,
         val data: StoreData,
     )
@@ -122,6 +126,14 @@ class LauncherSettingsActivity : Activity() {
         shownChannels.forEach { (c, title) ->
             val on = c.id in d.enabledChannels
             out += SettingsItem.Row("ch:${c.id}", title, SettingsAction.Channel(c.id, on), toggle = on)
+        }
+
+        out += SettingsItem.Header("h:resume", getString(R.string.settings_resume))
+        val resumePkgs = (resumeApps + d.resumeHiddenApps).distinct().filter { it in apps }.sortedBy { label(it).lowercase() }
+        if (resumePkgs.isEmpty()) out += SettingsItem.Note("n:resume", getString(R.string.settings_resume_none))
+        resumePkgs.forEach { pkg ->
+            val on = pkg !in d.resumeHiddenApps
+            out += SettingsItem.Row("cw:$pkg", label(pkg), SettingsAction.ResumeApp(pkg, on), toggle = on)
         }
 
         out += SettingsItem.Header("h:groups", getString(R.string.settings_groups))
@@ -177,6 +189,10 @@ class LauncherSettingsActivity : Activity() {
             }
             is SettingsAction.Group -> data?.groups?.firstOrNull { it.name == a.name }?.let(::groupMenu)
             is SettingsAction.Unhide -> edit { SettingsEdits.unhide(it, a.pkg) }
+            is SettingsAction.ResumeApp -> {
+                val on = a.pkg in (data ?: return).resumeHiddenApps
+                edit { SettingsEdits.setResumeApp(it, a.pkg, on) }
+            }
             SettingsAction.GreetingName -> greetingMenu()
             SettingsAction.None -> Unit
         }
