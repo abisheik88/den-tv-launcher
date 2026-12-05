@@ -1,0 +1,9 @@
+<resources>
+    <!-- Room above the focused row, where the row above fades out under the top bar. -->
+    <dimen name="home_rows_top">14dp</dimen>
+    <!-- Row title to tiles, and tile card to its focus label. -->
+    <dimen name="home_row_title_gap">10dp</dimen>
+    <dimen name="home_label_gap">8dp</dimen>
+    <!-- Icon on a tile for an app without a banner (and on the All apps tile). -->
+    <dimen name="home_tile_icon">32dp</dimen>
+</resources>

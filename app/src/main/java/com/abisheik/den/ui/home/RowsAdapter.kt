@@ -1,0 +1,154 @@
+package com.abisheik.den.ui.home
+
+import android.content.Context
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.abisheik.den.R
+import com.abisheik.den.apps.TileArt
+import com.abisheik.den.home.AppsRow
+import com.abisheik.den.home.HomeRow
+import com.abisheik.den.ui.tiles.StableIds
+import com.abisheik.den.ui.tiles.Tile
+import com.abisheik.den.ui.tiles.TileAdapter
+import com.abisheik.den.ui.tiles.TileCallbacks
+import com.abisheik.den.ui.tiles.TileGaps
+import kotlinx.coroutines.CoroutineScope
+
+/**
+ * Home's rows, keyed by [HomeRow.id]. One view type per row class; a row class without a holder renders nothing.
+ * Every horizontal list shares one view pool.
+ */
+class RowsAdapter(
+    private val art: TileArt,
+    private val scope: CoroutineScope,
+    private val callbacks: TileCallbacks,
+) : ListAdapter<HomeRow, RowsAdapter.RowHolder>(Diff) {
+    private val ids = StableIds()
+    private val pool = TileAdapter.newPool()
+
+    init {
+        setHasStableIds(true)
+    }
+
+    override fun getItemId(position: Int): Long = ids.of(getItem(position).id)
+
+    override fun getItemViewType(position: Int): Int = when (getItem(position)) {
+        is AppsRow -> TYPE_APPS
+        else -> TYPE_NONE
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            TYPE_APPS -> AppsHolder(inflater.inflate(R.layout.home_row, parent, false))
+            else -> EmptyHolder(View(parent.context).apply { layoutParams = RecyclerView.LayoutParams(0, 0) })
+        }
+    }
+
+    override fun onBindViewHolder(holder: RowHolder, position: Int) = holder.bind(getItem(position))
+
+    override fun onViewRecycled(holder: RowHolder) = holder.recycle()
+
+    /**
+     * Tile counts per row, in adapter order (0 for a row without tiles). Only "has tiles" is exact: a bound row's own
+     * list is the source of truth for its length.
+     */
+    fun tileCounts(): List<Int> = currentList.map { row ->
+        when (row) {
+            is AppsRow -> row.apps.size + if (row.allAppsTile) 1 else 0
+            else -> 0
+        }
+    }
+
+    fun positionOf(rowId: String): Int = currentList.indexOfFirst { it.id == rowId }
+
+    /** A row on Home. [tiles] is its horizontal list, when it has one (focus moves between those). */
+    abstract class RowHolder(view: View) : RecyclerView.ViewHolder(view) {
+        open val tiles: RecyclerView? get() = null
+        abstract fun bind(row: HomeRow)
+        open fun recycle() {}
+    }
+
+    private class EmptyHolder(view: View) : RowHolder(view) {
+        override fun bind(row: HomeRow) {}
+    }
+
+    private inner class AppsHolder(view: View) : RowHolder(view) {
+        private val title: TextView = view.findViewById(R.id.rowTitle)
+        private val list: RecyclerView = view.findViewById(R.id.tiles)
+        private val adapter = TileAdapter(art, scope, callbacks)
+        private var boundId: String? = null
+
+        override val tiles: RecyclerView get() = list
+
+        init {
+            val res = view.resources
+            val gap = res.getDimensionPixelSize(R.dimen.den_tile_gap)
+            list.layoutManager = TileRowLayoutManager(view.context, res.getDimensionPixelSize(R.dimen.den_app_tile_w) + gap)
+            list.setRecycledViewPool(pool)
+            list.itemAnimator = null
+            list.setHasFixedSize(true)
+            list.addItemDecoration(TileGaps(gap))
+            list.adapter = adapter
+        }
+
+        override fun bind(row: HomeRow) {
+            row as AppsRow
+            title.text = row.title
+            val items = ArrayList<Tile>(row.apps.size + 1)
+            // Stable ids must be unique within a row, so a package listed twice (e.g. in a group) shows once.
+            row.apps.distinctBy { it.packageName }.mapTo(items) { Tile.App(it) }
+            if (row.allAppsTile) items += Tile.AllApps
+            if (boundId != row.id) {
+                // Another row in this holder: clear at once (no diff against the old row's tiles) and start at the left.
+                adapter.submitList(null)
+                list.scrollToPosition(0)
+                boundId = row.id
+            }
+            adapter.submitList(items)
+        }
+
+        override fun recycle() {
+            // Off screen: stop its art loads now and let its tiles go back to the shared pool.
+            for (i in 0 until list.childCount) {
+                (list.getChildViewHolder(list.getChildAt(i)) as? TileAdapter.Holder)?.recycle()
+            }
+            adapter.submitList(null)
+            boundId = null
+        }
+    }
+
+    private object Diff : DiffUtil.ItemCallback<HomeRow>() {
+        override fun areItemsTheSame(a: HomeRow, b: HomeRow) = a.id == b.id && a::class == b::class
+        override fun areContentsTheSame(a: HomeRow, b: HomeRow) = a == b
+        /** Rebind in place, never through a new holder, so focus and the row's scroll position stay. */
+        override fun getChangePayload(a: HomeRow, b: HomeRow): Any = Unit
+    }
+
+    companion object {
+        const val TYPE_NONE = 0
+        const val TYPE_APPS = 1
+    }
+}
+
+/**
+ * A horizontal row that lays out one extra tile beyond each edge, so the tile Left/Right moves to always exists
+ * and focus can go straight to it.
+ */
+class TileRowLayoutManager(context: Context, private val extra: Int) :
+    LinearLayoutManager(context, HORIZONTAL, false) {
+    init {
+        initialPrefetchItemCount = 7
+    }
+
+    override fun calculateExtraLayoutSpace(state: RecyclerView.State, extraLayoutSpace: IntArray) {
+        extraLayoutSpace[0] = extra
+        extraLayoutSpace[1] = extra
+    }
+}
