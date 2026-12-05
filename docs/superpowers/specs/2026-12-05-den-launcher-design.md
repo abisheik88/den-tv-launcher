@@ -83,7 +83,7 @@ Top to bottom:
 3. **Continue watching.** Watch Next items, newest `last_engagement_time_utc_millis` first, at most 20.
    Poster with a progress bar (`last_playback_position_millis / duration_millis`), title below.
 4. **Your apps.** Dock order first (YouTube, Prime Video, Nuvio, JioHotstar, Crunchyroll, Stremio), then
-   the other pinned apps.
+   the other pinned apps, then the 5 apps most recently opened from Den that are not already in the row.
 5. **App rows** the user enabled (e.g. YouTube recommendations), each titled with the channel's
    display name, at most 20 items.
 6. **Groups**, in the user's order.
@@ -199,7 +199,24 @@ Release build: R8 minify plus resource shrinking. After install: `cmd package co
 | Inputs | Den's own input list from `TvInputManager.getTvInputList()` (HDMI ports, and the CEC devices behind them, which the framework lists as their own inputs labelled with the device name, via `TvInputInfo.loadCustomLabel` / `loadLabel`; plus Live TV). Selecting one sends `ACTION_VIEW` on `TvContract.buildChannelUriForPassthroughInput(inputId)`, handled by the Live TV app (`com.mediatek.tv.oneworld.tvcenter`). Live TV opens that app. The remote's Input key is not touched and keeps opening the TV's own input menu. |
 | Wi-Fi | `Settings.ACTION_WIFI_SETTINGS`; label = current network name, else "Wi-Fi" |
 | Bluetooth | `Settings.ACTION_BLUETOOTH_SETTINGS` if something resolves it; otherwise `android.settings.SLICE_SETTINGS` with extra `slice_uri` = `content://com.android.tv.settings.accessories.sliceprovider/general` (Remotes and accessories; verified on this TV) |
-| Settings | `Settings.ACTION_SETTINGS` (TV Settings) |
+| Settings | OK opens the **Quick panel** (below). Hold OK opens Launcher settings. |
+
+### Quick panel
+
+A panel on the right, opened by the Settings pill, like Google TV's gear. Rows, each opening the TV's own page
+(all verified to resolve on this TV with `cmd package resolve-activity`; a row whose intent doesn't resolve is
+hidden):
+
+| Row | Intent |
+|---|---|
+| Picture | `android.settings.DISPLAY_SETTINGS` |
+| Sound | `android.settings.SOUND_SETTINGS` |
+| Sound output (speakers / earphones / soundbar) | `android.settings.AUDIO_OUTPUT_SETTINGS` |
+| Sleep timer | `android.settings.oem.TIMER_SETTINGS` |
+| Power and energy | `android.settings.oem.POWER_SETTINGS` |
+| Start screensaver | `com.android.systemui/.Somnambulator` |
+| All settings | `android.settings.SETTINGS` |
+| Launcher settings | Den's settings screen |
 
 ## Error handling
 
@@ -237,9 +254,11 @@ screen-on receiver is added only if the check fails.
 - Watch Next cursor mapping (missing title, null duration, bad intent URI, ordering, the 20 cap)
 - Dismissed-item rule (hidden until the engagement time is newer)
 - Store round trip and corrupt-file fallback
+- Recently opened apps rule (5 most recent, not already in the row)
 - Row and group ordering
 - Column-keeping rule for Up/Down
 - Search matching
+- Weather code to summary/icon mapping and the 3-hour staleness rule (step 6)
 
 **On the TV, after each build step:**
 - screenshots of each screen;
