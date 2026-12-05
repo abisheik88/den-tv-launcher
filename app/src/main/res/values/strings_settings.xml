@@ -1,0 +1,35 @@
+<resources>
+    <string name="settings_title">Launcher settings</string>
+    <string name="settings_intro">Changes are saved as you make them.</string>
+
+    <string name="settings_rows">App rows</string>
+    <string name="settings_rows_none">No app has published a row yet</string>
+    <string name="settings_channel_row">%1$s · %2$s</string>
+
+    <string name="settings_groups">Groups</string>
+    <string name="settings_groups_none">No groups yet. Hold OK on an app to add it to a group.</string>
+    <string name="settings_group_empty">No apps</string>
+    <string name="settings_rename">Rename</string>
+    <string name="settings_rename_title">Rename group</string>
+    <string name="settings_remove_app">Remove an app</string>
+    <string name="settings_remove_from">Remove from %1$s</string>
+    <string name="settings_delete_group">Delete group</string>
+    <string name="settings_delete_confirm">Delete “%1$s”?</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_name_taken">There\'s already a group called %1$s</string>
+
+    <string name="settings_hidden">Hidden apps</string>
+    <string name="settings_hidden_none">No hidden apps</string>
+    <string name="settings_unhide">Unhide</string>
+
+    <string name="settings_greeting">Greeting</string>
+    <string name="settings_greeting_name">Name</string>
+    <string name="settings_greeting_none">None</string>
+    <string name="settings_change_name">Change name</string>
+    <string name="settings_no_name">Greet without a name</string>
+
+    <string name="settings_about">About</string>
+    <string name="settings_version">Den</string>
+    <string name="settings_switch_back">Switch back to the previous launcher</string>
+    <string name="settings_switch_back_cmd" translatable="false">adb shell cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity</string>
+</resources>

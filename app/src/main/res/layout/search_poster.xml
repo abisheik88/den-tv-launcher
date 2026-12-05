@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A media result: the picture card (white ring and scale when focused; a progress line for Continue watching)
+     and the title below it. The card's width follows the picture's shape and is set in code. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:focusable="true"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/card"
+        android:layout_width="@dimen/den_poster_w"
+        android:layout_height="@dimen/den_poster_h"
+        android:background="@drawable/den_card_bg"
+        android:clipToOutline="true"
+        android:duplicateParentState="true"
+        android:foreground="@drawable/den_tile_focus">
+
+        <!-- No picture: the title on the card. -->
+        <TextView
+            android:id="@+id/fallback"
+            style="@style/Den.Text.Caption"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:padding="12dp"
+            android:textColor="@color/den_text"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <FrameLayout
+            android:id="@+id/progressTrack"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/den_progress_h"
+            android:layout_gravity="bottom"
+            android:background="@color/den_progress_track"
+            android:visibility="gone">
+
+            <View
+                android:id="@+id/progress"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/den_progress"
+                android:transformPivotX="0dp" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/title"
+        style="@style/Den.Text.Caption"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:ellipsize="end"
+        android:singleLine="true" />
+</LinearLayout>

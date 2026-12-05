@@ -1,6 +1,433 @@
 package com.abisheik.den.ui.search
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import coil.imageLoader
+import com.abisheik.den.DenApp
+import com.abisheik.den.R
+import com.abisheik.den.apps.AppEntry
+import com.abisheik.den.home.FocusRules
+import com.abisheik.den.home.Recents
+import com.abisheik.den.home.RowBuilder
+import com.abisheik.den.media.ProgramItem
+import com.abisheik.den.media.ResumeItem
+import com.abisheik.den.search.SearchCatalog
+import com.abisheik.den.search.SearchIndex
+import com.abisheik.den.store.StoreData
+import com.abisheik.den.system.Shortcuts
+import com.abisheik.den.ui.home.HomeNav
+import com.abisheik.den.ui.tiles.OpenApp
+import com.abisheik.den.ui.tiles.Tile
+import com.abisheik.den.ui.tiles.TileAdapter
+import com.abisheik.den.ui.tiles.TileCallbacks
+import com.abisheik.den.ui.tiles.TileGaps
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Placeholder. Owned by the "Search and settings" task. */
-class SearchActivity : Activity()
+/**
+ * Search: a query field with the on-screen keyboard up, and the results in rows below it (Apps, Continue watching,
+ * From your apps). Everything it searches is read once, when it opens, and indexed off the main thread; each query
+ * runs 150 ms after the last key, also off the main thread. Local data only.
+ *
+ * Remote: the keyboard's Search key, or Down from the field, goes into the results; Left/Right stop at the row ends;
+ * Up/Down move between rows to the closest card; Up from the first row returns to the field. Back hides the keyboard
+ * (the keyboard does that itself), then closes Search.
+ */
+class SearchActivity : Activity(), TileCallbacks {
+    private val scope = MainScope()
+    private lateinit var den: DenApp
+    private lateinit var field: EditText
+    private lateinit var scroller: SearchScrollView
+    private lateinit var status: TextView
+    private lateinit var rows: List<ResultRow>
+    private lateinit var appsAdapter: TileAdapter
+    private lateinit var resumeAdapter: SearchPosterAdapter
+    private lateinit var programsAdapter: SearchPosterAdapter
+
+    private var catalog: SearchCatalog = SearchCatalog.EMPTY
+    private var appsByPkg: Map<String, AppEntry> = emptyMap()
+    private var loaded = false
+    private var searchJob: Job? = null
+    /** Show the results' first card once the running search lands (the keyboard's Search key while typing). */
+    private var focusResultsWhenShown = false
+    /** The card Up left from, so Down from the field goes back to it. */
+    private var lastRow = -1
+    private var lastKey: Long = RecyclerView.NO_ID
+    private var alignedRow = -2
+    private var keyboardShown = false
+
+    /** One row of results: its section (title + list) and its list. */
+    private class ResultRow(val section: View, val list: RecyclerView) {
+        val count: Int get() = if (section.visibility == View.VISIBLE) list.adapter?.itemCount ?: 0 else 0
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.search_activity)
+        den = application as DenApp
+        field = findViewById(R.id.searchField)
+        scroller = findViewById(R.id.searchResults)
+        status = findViewById(R.id.searchStatus)
+
+        appsAdapter = TileAdapter(den.art, scope, this)
+        resumeAdapter = SearchPosterAdapter(imageLoader, ::open)
+        programsAdapter = SearchPosterAdapter(imageLoader, ::open)
+        val gap = resources.getDimensionPixelSize(R.dimen.den_tile_gap)
+        rows = listOf(
+            row(R.id.searchApps, R.string.search_row_apps, appsAdapter, gap),
+            row(R.id.searchContinue, R.string.search_row_continue, resumeAdapter, gap),
+            row(R.id.searchPrograms, R.string.search_row_programs, programsAdapter, gap),
+        )
+
+        field.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = scheduleSearch(SEARCH_DEBOUNCE_MS)
+        })
+        field.setOnEditorActionListener { _, actionId, event ->
+            val enter = event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN
+            if (actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE || enter) {
+                hideKeyboard()
+                if (searchJob?.isActive == true) focusResultsWhenShown = true else focusFirstResult()
+                true
+            } else {
+                false
+            }
+        }
+
+        scroller.viewTreeObserver.addOnGlobalFocusChangeListener { _, now -> onFocusMoved(now) }
+        field.requestFocus()
+        load()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // The manifest asks for the keyboard (stateVisible); asking again once the window is up makes sure it shows.
+        if (hasFocus && !keyboardShown && field.isFocused) {
+            keyboardShown = true
+            field.post { inputMethods().showSoftInput(field, InputMethodManager.SHOW_IMPLICIT) }
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        scope.cancel()
+    }
+
+    private fun row(id: Int, title: Int, adapter: RecyclerView.Adapter<*>, gap: Int): ResultRow {
+        val section = findViewById<View>(id)
+        section.findViewById<TextView>(R.id.sectionTitle).setText(title)
+        val list = section.findViewById<RecyclerView>(R.id.sectionList)
+        list.layoutManager = RowLayout(this)
+        list.itemAnimator = null
+        list.addItemDecoration(TileGaps(gap))
+        list.adapter = adapter
+        return ResultRow(section, list)
+    }
+
+    // ---- Data ----
+
+    /** Apps first (they're quick), so typing finds them at once; then Continue watching and every channel's programmes. */
+    private fun load() {
+        scope.launch {
+            val media = async(Dispatchers.IO) { loadMedia() }
+            val (apps, data) = withContext(Dispatchers.IO) {
+                val all = runCatching { den.apps.load() }.getOrDefault(emptyList())
+                val data = runCatching { den.store.load() }.getOrDefault(StoreData())
+                RowBuilder.grid(all, data) to data
+            }
+            appsByPkg = apps.associateBy { it.packageName }
+            catalog = withContext(Dispatchers.Default) { SearchCatalog.build(apps, data) }
+            scheduleSearch(0)
+            val (resume, programs) = media.await()
+            catalog = withContext(Dispatchers.Default) { SearchCatalog.build(apps, data, resume, programs) }
+            loaded = true
+            scheduleSearch(0)
+        }
+    }
+
+    private suspend fun loadMedia(): Pair<List<ResumeItem>, List<ProgramItem>> = withContext(Dispatchers.IO) {
+        val resume = async { runCatching { den.watchNext.load() }.getOrDefault(emptyList()) }
+        val channels = runCatching { den.channels.channels() }.getOrDefault(emptyList())
+        val programs = channels
+            .map { c -> async { runCatching { den.channels.programs(c.id, PROGRAMS_PER_CHANNEL) }.getOrDefault(emptyList()) } }
+            .awaitAll()
+            .flatten()
+        resume.await() to programs
+    }
+
+    // ---- Searching ----
+
+    private fun scheduleSearch(delayMs: Long) {
+        searchJob?.cancel()
+        val query = field.text.toString()
+        if (SearchIndex.normalize(query).isEmpty()) {
+            searchJob = null
+            show(Shown.EMPTY, query)
+            return
+        }
+        val index = catalog
+        searchJob = scope.launch {
+            if (delayMs > 0) delay(delayMs)
+            val shown = withContext(Dispatchers.Default) {
+                val r = index.search(query)
+                Shown(r.apps.map { Tile.App(it) }, r.resume.map { SearchMedia.of(it) }, r.programs.map { SearchMedia.of(it) })
+            }
+            show(shown, query)
+        }
+    }
+
+    private class Shown(val apps: List<Tile>, val resume: List<SearchMedia>, val programs: List<SearchMedia>) {
+        val isEmpty: Boolean get() = apps.isEmpty() && resume.isEmpty() && programs.isEmpty()
+
+        companion object {
+            val EMPTY = Shown(emptyList(), emptyList(), emptyList())
+        }
+    }
+
+    private fun show(shown: Shown, query: String) {
+        var pending = 3
+        val done = {
+            if (--pending == 0) onResultsShown()
+        }
+        appsAdapter.submitList(shown.apps) { committed(0); done() }
+        resumeAdapter.submitList(shown.resume) { committed(1); done() }
+        programsAdapter.submitList(shown.programs) { committed(2); done() }
+
+        val blank = SearchIndex.normalize(query).isEmpty()
+        when {
+            blank -> status.setText(R.string.search_idle)
+            shown.isEmpty && loaded -> status.text = getString(R.string.search_none, query.trim())
+            // Still reading Continue watching and the channels: say nothing yet rather than "no results".
+            shown.isEmpty -> status.text = ""
+        }
+        status.visibility = if (shown.isEmpty) View.VISIBLE else View.GONE
+    }
+
+    /** A row's new list is on screen: show or hide its section, and start it at its first card. */
+    private fun committed(index: Int) {
+        val r = rows[index]
+        val count = r.list.adapter?.itemCount ?: 0
+        val visibility = if (count > 0) View.VISIBLE else View.GONE
+        if (r.section.visibility != visibility) r.section.visibility = visibility
+        if (count > 0 && !r.list.hasFocus()) r.list.scrollToPosition(0)
+    }
+
+    private fun onResultsShown() {
+        if (focusResultsWhenShown) {
+            focusResultsWhenShown = false
+            focusFirstResult()
+        }
+        // A row that held focus may have emptied (new data while browsing): never leave focus nowhere.
+        if (currentFocus == null || currentFocus is RecyclerView) field.requestFocus()
+    }
+
+    // ---- Opening ----
+
+    override fun onApp(app: AppEntry) = OpenApp.open(this, scope, app)
+
+    override fun onAppLongPress(app: AppEntry, view: View) = Unit
+
+    override fun onAllApps() = Unit
+
+    /** A media result: its deep link, else its app; recorded in Recents like an app opened from Home. */
+    private fun open(item: SearchMedia) {
+        val deepLink = item.intentUri?.let { uri ->
+            runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME) }.getOrNull()
+        }
+        if (deepLink != null && Shortcuts.tryStart(this, deepLink)) {
+            recordRecent(item.packageName)
+            return
+        }
+        val app = appsByPkg[item.packageName]
+        if (app != null) {
+            OpenApp.open(this, scope, app)
+            return
+        }
+        val launch = packageManager.getLeanbackLaunchIntentForPackage(item.packageName)
+            ?: packageManager.getLaunchIntentForPackage(item.packageName)
+        if (launch != null && Shortcuts.tryStart(this, launch)) {
+            recordRecent(item.packageName)
+        } else {
+            Toast.makeText(this, R.string.not_available, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun recordRecent(pkg: String) {
+        scope.launch(Dispatchers.IO) {
+            runCatching { den.store.update { it.copy(recents = Recents.record(it.recents, pkg)) } }
+        }
+    }
+
+    // ---- Remote ----
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val dir = when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> HomeNav.Dir.LEFT
+            KeyEvent.KEYCODE_DPAD_RIGHT -> HomeNav.Dir.RIGHT
+            KeyEvent.KEYCODE_DPAD_UP -> HomeNav.Dir.UP
+            KeyEvent.KEYCODE_DPAD_DOWN -> HomeNav.Dir.DOWN
+            else -> return super.dispatchKeyEvent(event)
+        }
+        val focus = currentFocus
+        if (focus === field) {
+            // Left/Right move the text cursor; Up has nowhere to go; Down enters the results.
+            return when (dir) {
+                HomeNav.Dir.LEFT, HomeNav.Dir.RIGHT -> super.dispatchKeyEvent(event)
+                HomeNav.Dir.UP -> true
+                HomeNav.Dir.DOWN -> {
+                    if (event.action == KeyEvent.ACTION_DOWN && hasResults()) {
+                        // Normally the keyboard is already down (it keeps the D-pad while up); make sure it is.
+                        hideKeyboard()
+                        enterResults()
+                    }
+                    true
+                }
+            }
+        }
+        if (event.action != KeyEvent.ACTION_DOWN) return true
+        val hit = hitOf(focus)
+        if (hit == null) {
+            field.requestFocus()
+            return true
+        }
+        val counts = rows.map { it.count }
+        when (val target = HomeNav.move(HomeNav.Focus.Tile(hit.row, hit.position, counts), dir)) {
+            is HomeNav.Target.Column -> focusItem(hit.row, target.column, 0)
+            is HomeNav.Target.Row -> focusClosest(target.row, screenCentreX(hit.view))
+            HomeNav.Target.NearestPill -> {
+                lastRow = hit.row
+                lastKey = rows[hit.row].list.getChildItemId(hit.view)
+                field.requestFocus()
+            }
+            else -> Unit
+        }
+        return true
+    }
+
+    /** Down from the field: back to the card Up came from, else the first row's first card on screen. */
+    private fun enterResults() {
+        val counts = rows.map { it.count }
+        val back = lastRow.takeIf { it in rows.indices && counts[it] > 0 }
+        if (back != null && lastKey != RecyclerView.NO_ID) {
+            val holder = rows[back].list.findViewHolderForItemId(lastKey)
+            if (holder != null && holder.itemView.isAttachedToWindow && holder.itemView.requestFocus()) return
+        }
+        focusFirstResult()
+    }
+
+    private fun hasResults(): Boolean = rows.any { it.count > 0 }
+
+    private fun focusFirstResult() {
+        val first = HomeNav.firstRow(rows.map { it.count }) ?: return
+        val list = rows[first].list
+        list.getLocationOnScreen(location)
+        focusClosest(first, location[0] + list.paddingLeft)
+    }
+
+    private class Hit(val row: Int, val position: Int, val view: View)
+
+    private fun hitOf(view: View?): Hit? {
+        if (view == null) return null
+        rows.forEachIndexed { i, r ->
+            val item = r.list.findContainingItemView(view) ?: return@forEachIndexed
+            val position = r.list.getChildAdapterPosition(item)
+            if (position != RecyclerView.NO_POSITION) return Hit(i, position, item)
+        }
+        return null
+    }
+
+    /** Focuses card [position] of [row], scrolling it in first when it isn't laid out. */
+    private fun focusItem(row: Int, position: Int, attempt: Int) {
+        val list = rows[row].list
+        val view = list.findViewHolderForAdapterPosition(position)?.itemView
+        if (view != null) {
+            view.requestFocus()
+            return
+        }
+        if (attempt >= MAX_RETRIES) return
+        list.scrollToPosition(position)
+        list.post { focusItem(row, position, attempt + 1) }
+    }
+
+    /** Focuses the laid-out card of [row] whose centre is closest to [x] on screen. */
+    private fun focusClosest(row: Int, x: Int) {
+        val list = rows[row].list
+        val children = (0 until list.childCount).map { list.getChildAt(it) }
+            .filter { list.getChildAdapterPosition(it) != RecyclerView.NO_POSITION }
+            .sortedBy { it.left }
+        if (children.isEmpty()) {
+            focusItem(row, 0, 0)
+            return
+        }
+        val best = FocusRules.closest(children.map { screenCentreX(it) }, x)
+        children[best.coerceAtLeast(0)].requestFocus()
+    }
+
+    private val location = IntArray(2)
+
+    private fun screenCentreX(view: View): Int {
+        view.getLocationOnScreen(location)
+        return location[0] + view.width / 2
+    }
+
+    /** Each row's title sits at the top of the results when it gets focus; the field shows the results from the top. */
+    private fun onFocusMoved(now: View?) {
+        if (now == null || now is RecyclerView) {
+            scroller.post { if (currentFocus == null || currentFocus is RecyclerView) field.requestFocus() }
+            return
+        }
+        val row = if (now === field) -1 else hitOf(now)?.row ?: return
+        if (row == alignedRow) return
+        alignedRow = row
+        val firstShown = HomeNav.firstRow(rows.map { it.count })
+        val y = if (row < 0 || row == firstShown) 0 else rows[row].section.top
+        scroller.smoothScrollTo(0, y)
+    }
+
+    private fun inputMethods() = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+
+    private fun hideKeyboard() {
+        inputMethods().hideSoftInputFromWindow(field.windowToken, 0)
+    }
+
+    /** Lays out a little beyond each end, so the next card is ready when Left/Right moves to it. */
+    private class RowLayout(context: Context) : LinearLayoutManager(context, HORIZONTAL, false) {
+        init {
+            initialPrefetchItemCount = 6
+        }
+
+        override fun calculateExtraLayoutSpace(state: RecyclerView.State, extraLayoutSpace: IntArray) {
+            val extra = width / 3
+            extraLayoutSpace[0] = extra
+            extraLayoutSpace[1] = extra
+        }
+    }
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MS = 150L
+        /** Enough for every programme a channel publishes here (9–27 each), to search them all. */
+        const val PROGRAMS_PER_CHANNEL = 60
+        const val MAX_RETRIES = 3
+    }
+}
