@@ -93,6 +93,8 @@ data class SearchResults(
     val apps: List<AppEntry> = emptyList(),
     val resume: List<ResumeItem> = emptyList(),
     val programs: List<ProgramItem> = emptyList(),
+    /** The programme hits grouped by app (package), apps in channel order, each at most [SearchIndex.MAX_PER_ROW]. */
+    val programsByApp: List<Pair<String, List<ProgramItem>>> = emptyList(),
 ) {
     val isEmpty: Boolean get() = apps.isEmpty() && resume.isEmpty() && programs.isEmpty()
 }
@@ -105,9 +107,15 @@ class SearchCatalog private constructor(
     private val apps: SearchIndex<AppEntry>,
     private val resume: SearchIndex<ResumeItem>,
     private val programs: SearchIndex<ProgramItem>,
+    private val programsByApp: List<Pair<String, SearchIndex<ProgramItem>>>,
 ) {
     fun search(query: String): SearchResults =
-        SearchResults(apps.match(query), resume.match(query), programs.match(query))
+        SearchResults(
+            apps.match(query),
+            resume.match(query),
+            programs.match(query),
+            programsByApp.map { (pkg, index) -> pkg to index.match(query) }.filter { it.second.isNotEmpty() },
+        )
 
     companion object {
         val EMPTY = build(emptyList(), StoreData())
@@ -130,7 +138,8 @@ class SearchCatalog private constructor(
                 .filter { data.showContinueWatching && it.packageName !in data.resumeHiddenApps }
                 .sortedByDescending { it.lastEngagementMs }
                 .distinctBy { it.key }
-            // An app often lists a title in more than one of its channels: show it once.
+            // An app often lists a title in more than one of its channels: show it once per app (each app has its
+            // own group in the results, so the same title from two apps shows under each).
             val shownPrograms = programs
                 .filter { it.packageName !in hidden }
                 .distinctBy { it.key }
@@ -139,7 +148,26 @@ class SearchCatalog private constructor(
                 SearchIndex.of(shownApps) { it.label },
                 SearchIndex.of(shownResume) { it.title },
                 SearchIndex.of(shownPrograms) { it.title },
+                shownPrograms.groupBy { it.packageName }.map { (pkg, items) -> pkg to SearchIndex.of(items) { it.title } },
             )
         }
+    }
+}
+
+/** Which apps get a "Search <app>" tile: YouTube (searched through a youtube.com link), then apps that answer
+ *  ACTION_SEARCH, dock apps first, the rest alphabetical. The TV app is left out (its search is the channel guide). */
+object SearchInApps {
+    const val YOUTUBE = "com.google.android.youtube.tv"
+    private val EXCLUDED = setOf("com.mediatek.tv.oneworld.tvcenter")
+
+    fun pick(apps: List<AppEntry>, searchable: Set<String>, dock: List<String>): List<AppEntry> {
+        val chosen = apps.filter { (it.packageName == YOUTUBE || it.packageName in searchable) && it.packageName !in EXCLUDED }
+        return chosen.sortedWith(
+            compareBy<AppEntry>(
+                { if (it.packageName == YOUTUBE) 0 else 1 },
+                { dock.indexOf(it.packageName).let { i -> if (i < 0) Int.MAX_VALUE else i } },
+                { it.label.lowercase() },
+            ),
+        )
     }
 }

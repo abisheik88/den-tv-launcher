@@ -31,6 +31,7 @@ object RowBuilder {
 
         channels
             .filter { it.channel.id in data.enabledChannels && it.channel.packageName !in data.hidden && it.items.isNotEmpty() }
+            .filter { data.showContinueWatching || !ChannelRules.isContinueWatching(it.channel.name) }
             .forEach { rows += ProgramsRow(it.channel, it.items.take(MAX_ITEMS)) }
 
         data.groups.forEach { group ->

@@ -124,6 +124,7 @@ class LauncherSettingsActivity : Activity() {
 
         out += SettingsItem.Header("h:rows", getString(R.string.settings_rows))
         val shownChannels = channels
+            .filter { d.showContinueWatching || !com.abisheik.den.home.ChannelRules.isContinueWatching(it.name) }
             .map { c -> c to channelTitle(c) }
             .sortedBy { it.second.lowercase() }
         if (shownChannels.isEmpty()) out += SettingsItem.Note("n:rows", getString(R.string.settings_rows_none))

@@ -131,4 +131,24 @@ class SearchIndexTest {
         val catalog = SearchCatalog.build(emptyList(), StoreData(), resume = listOf(resume("p/1", "Dune", 11)))
         assertEquals(0, catalog.search("dune").resume.size)
     }
+
+    @Test fun programmeResultsAreGroupedByApp() {
+        fun prog(key: String, pkg: String, title: String) = com.abisheik.den.media.ProgramItem(key, pkg, title, null, null, 1.78f, null)
+        val catalog = SearchCatalog.build(
+            emptyList(), StoreData(),
+            programs = listOf(prog("n/1", "nuvio", "Parasite"), prog("s/1", "stremio", "Parasite"), prog("n/2", "nuvio", "Paradise")),
+        )
+        val groups = catalog.search("para").programsByApp
+        assertEquals(listOf("nuvio", "stremio"), groups.map { it.first })
+        assertEquals(listOf("Paradise", "Parasite"), groups[0].second.map { it.title }.sorted())
+        assertEquals(listOf("Parasite"), groups[1].second.map { it.title })
+    }
+
+    @Test fun searchInAppsPutsYouTubeFirstThenDockThenAlphabetical() {
+        fun app(pkg: String, label: String) = AppEntry(pkg, label, "$pkg/.Main", leanback = true, userInstalled = true)
+        val apps = listOf(app("vlc", "VLC"), app("com.google.android.youtube.tv", "YouTube"), app("hs", "JioHotstar"),
+            app("cr", "Crunchyroll"), app("com.mediatek.tv.oneworld.tvcenter", "TV"), app("nf", "Netflix"))
+        val picked = SearchInApps.pick(apps, setOf("vlc", "hs", "cr", "com.mediatek.tv.oneworld.tvcenter"), dock = listOf("hs"))
+        assertEquals(listOf("com.google.android.youtube.tv", "hs", "cr", "vlc"), picked.map { it.packageName })
+    }
 }

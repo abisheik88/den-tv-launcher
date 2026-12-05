@@ -1,8 +1,10 @@
 package com.abisheik.den.ui.search
 
 import android.app.Activity
+import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -26,6 +28,7 @@ import com.abisheik.den.media.ProgramItem
 import com.abisheik.den.media.ResumeItem
 import com.abisheik.den.search.SearchCatalog
 import com.abisheik.den.search.SearchIndex
+import com.abisheik.den.search.SearchInApps
 import com.abisheik.den.store.StoreData
 import com.abisheik.den.system.Shortcuts
 import com.abisheik.den.ui.home.HomeNav
@@ -59,10 +62,14 @@ class SearchActivity : Activity(), TileCallbacks {
     private lateinit var field: EditText
     private lateinit var scroller: SearchScrollView
     private lateinit var status: TextView
-    private lateinit var rows: List<ResultRow>
+    private val rows = mutableListOf<ResultRow>()
     private lateinit var appsAdapter: TileAdapter
+    private lateinit var searchInAdapter: TileAdapter
     private lateinit var resumeAdapter: SearchPosterAdapter
-    private lateinit var programsAdapter: SearchPosterAdapter
+    /** One results row per app with programmes, in channel order: package -> index in [rows]. */
+    private val groupRows = LinkedHashMap<String, Int>()
+    private var searchableApps: List<AppEntry> = emptyList()
+    private var gap = 0
 
     private var catalog: SearchCatalog = SearchCatalog.EMPTY
     private var appsByPkg: Map<String, AppEntry> = emptyMap()
@@ -90,14 +97,16 @@ class SearchActivity : Activity(), TileCallbacks {
         status = findViewById(R.id.searchStatus)
 
         appsAdapter = TileAdapter(den.art, scope, this)
+        searchInAdapter = TileAdapter(den.art, scope, object : TileCallbacks {
+            override fun onApp(app: AppEntry) = searchIn(app)
+            override fun onAppLongPress(app: AppEntry, view: View) = Unit
+            override fun onAllApps() = Unit
+        })
         resumeAdapter = SearchPosterAdapter(imageLoader, ::open)
-        programsAdapter = SearchPosterAdapter(imageLoader, ::open)
-        val gap = resources.getDimensionPixelSize(R.dimen.den_tile_gap)
-        rows = listOf(
-            row(R.id.searchApps, R.string.search_row_apps, appsAdapter, gap),
-            row(R.id.searchContinue, R.string.search_row_continue, resumeAdapter, gap),
-            row(R.id.searchPrograms, R.string.search_row_programs, programsAdapter, gap),
-        )
+        gap = resources.getDimensionPixelSize(R.dimen.den_tile_gap)
+        rows += row(findViewById(R.id.searchApps), getString(R.string.search_row_apps), appsAdapter)
+        rows += row(findViewById(R.id.searchInApps), getString(R.string.search_row_search_in), searchInAdapter)
+        rows += row(findViewById(R.id.searchContinue), getString(R.string.search_row_continue), resumeAdapter)
 
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -134,9 +143,8 @@ class SearchActivity : Activity(), TileCallbacks {
         scope.cancel()
     }
 
-    private fun row(id: Int, title: Int, adapter: RecyclerView.Adapter<*>, gap: Int): ResultRow {
-        val section = findViewById<View>(id)
-        section.findViewById<TextView>(R.id.sectionTitle).setText(title)
+    private fun row(section: View, title: String, adapter: RecyclerView.Adapter<*>): ResultRow {
+        section.findViewById<TextView>(R.id.sectionTitle).text = title
         val list = section.findViewById<RecyclerView>(R.id.sectionList)
         list.layoutManager = RowLayout(this)
         list.itemAnimator = null
@@ -156,10 +164,18 @@ class SearchActivity : Activity(), TileCallbacks {
                 RowBuilder.grid(all, data) to data
             }
             val media = async(Dispatchers.IO) { loadMedia(withResume = data.showContinueWatching) }
+            val searchable = withContext(Dispatchers.IO) {
+                runCatching {
+                    packageManager.queryIntentActivities(Intent(Intent.ACTION_SEARCH), 0).map { it.activityInfo.packageName }.toSet()
+                }.getOrDefault(emptySet())
+            }
             appsByPkg = apps.associateBy { it.packageName }
+            searchableApps = SearchInApps.pick(apps, searchable, data.dock)
+                .map { it.copy(label = getString(R.string.search_in_app, it.label)) }
             catalog = withContext(Dispatchers.Default) { SearchCatalog.build(apps, data) }
             scheduleSearch(0)
             val (resume, programs) = media.await()
+            createGroupRows(programs.map { it.packageName }.distinct().filter { it in appsByPkg })
             catalog = withContext(Dispatchers.Default) { SearchCatalog.build(apps, data, resume, programs) }
             loaded = true
             scheduleSearch(0)
@@ -168,12 +184,26 @@ class SearchActivity : Activity(), TileCallbacks {
 
     private suspend fun loadMedia(withResume: Boolean): Pair<List<ResumeItem>, List<ProgramItem>> = withContext(Dispatchers.IO) {
         val resume = async { if (withResume) runCatching { den.watchNext.load() }.getOrDefault(emptyList()) else emptyList() }
+        // While Continue watching is off, apps' own continue-watching channels (Nuvio, Stremio) are left out too.
         val channels = runCatching { den.channels.channels() }.getOrDefault(emptyList())
+            .filter { withResume || !com.abisheik.den.home.ChannelRules.isContinueWatching(it.name) }
         val programs = channels
             .map { c -> async { runCatching { den.channels.programs(c.id, PROGRAMS_PER_CHANNEL) }.getOrDefault(emptyList()) } }
             .awaitAll()
             .flatten()
         resume.await() to programs
+    }
+
+    /** One titled row per app that has programmes, below the fixed rows, in channel order. Created once. */
+    private fun createGroupRows(packages: List<String>) {
+        val container = findViewById<android.view.ViewGroup>(R.id.searchSections)
+        for (pkg in packages) {
+            if (pkg in groupRows) continue
+            val section = layoutInflater.inflate(R.layout.search_section, container, false)
+            container.addView(section)
+            groupRows[pkg] = rows.size
+            rows += row(section, appsByPkg[pkg]?.label ?: pkg, SearchPosterAdapter(imageLoader, ::open))
+        }
     }
 
     // ---- Searching ----
@@ -187,32 +217,48 @@ class SearchActivity : Activity(), TileCallbacks {
             return
         }
         val index = catalog
+        val searchIn = searchableApps.map { Tile.App(it) }
         searchJob = scope.launch {
             if (delayMs > 0) delay(delayMs)
             val shown = withContext(Dispatchers.Default) {
                 val r = index.search(query)
-                Shown(r.apps.map { Tile.App(it) }, r.resume.map { SearchMedia.of(it) }, r.programs.map { SearchMedia.of(it) })
+                Shown(
+                    r.apps.map { Tile.App(it) },
+                    searchIn,
+                    r.resume.map { SearchMedia.of(it) },
+                    r.programsByApp.associate { (pkg, items) -> pkg to items.map { SearchMedia.of(it) } },
+                )
             }
             show(shown, query)
         }
     }
 
-    private class Shown(val apps: List<Tile>, val resume: List<SearchMedia>, val programs: List<SearchMedia>) {
-        val isEmpty: Boolean get() = apps.isEmpty() && resume.isEmpty() && programs.isEmpty()
+    private class Shown(
+        val apps: List<Tile>,
+        /** "Search <app>" tiles: shown for any typed query, whether or not Den found anything. */
+        val searchIn: List<Tile>,
+        val resume: List<SearchMedia>,
+        val groups: Map<String, List<SearchMedia>>,
+    ) {
+        /** Nothing found in Den itself (the Search-in tiles don't count). */
+        val isEmpty: Boolean get() = apps.isEmpty() && resume.isEmpty() && groups.values.all { it.isEmpty() }
 
         companion object {
-            val EMPTY = Shown(emptyList(), emptyList(), emptyList())
+            val EMPTY = Shown(emptyList(), emptyList(), emptyList(), emptyMap())
         }
     }
 
     private fun show(shown: Shown, query: String) {
-        var pending = 3
+        var pending = 3 + groupRows.size
         val done = {
             if (--pending == 0) onResultsShown()
         }
         appsAdapter.submitList(shown.apps) { committed(0); done() }
-        resumeAdapter.submitList(shown.resume) { committed(1); done() }
-        programsAdapter.submitList(shown.programs) { committed(2); done() }
+        searchInAdapter.submitList(shown.searchIn) { committed(1); done() }
+        resumeAdapter.submitList(shown.resume) { committed(2); done() }
+        groupRows.forEach { (pkg, i) ->
+            (rows[i].list.adapter as SearchPosterAdapter).submitList(shown.groups[pkg].orEmpty()) { committed(i); done() }
+        }
 
         val blank = SearchIndex.normalize(query).isEmpty()
         when {
@@ -249,6 +295,19 @@ class SearchActivity : Activity(), TileCallbacks {
     override fun onAppLongPress(app: AppEntry, view: View) = Unit
 
     override fun onAllApps() = Unit
+
+    /** A "Search <app>" tile: that app's own search for the typed text. YouTube takes a youtube.com search link;
+     *  the others answer ACTION_SEARCH. If the app refuses, it simply opens. */
+    private fun searchIn(app: AppEntry) {
+        val query = field.text.toString().trim()
+        val pkg = app.packageName
+        val intent = if (pkg == SearchInApps.YOUTUBE) {
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(query))).setPackage(pkg)
+        } else {
+            Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, query)
+        }
+        if (Shortcuts.tryStart(this, intent)) recordRecent(pkg) else OpenApp.open(this, scope, appsByPkg[pkg] ?: app)
+    }
 
     /** A media result: its deep link, else its app; recorded in Recents like an app opened from Home. */
     private fun open(item: SearchMedia) {
