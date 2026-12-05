@@ -12,16 +12,22 @@ object Shortcuts {
     /** Google TV's "Remotes and accessories" page, as its Settings opens it (verified on the BRAVIA BF1). */
     const val ACCESSORIES_SLICE = "content://com.android.tv.settings.accessories.sliceprovider/general"
 
-    fun wifi(context: Context) = start(context, Intent(Settings.ACTION_WIFI_SETTINGS))
+    fun wifi(context: Context) = settingsPage(context, Intent(Settings.ACTION_WIFI_SETTINGS))
 
-    fun settings(context: Context) = start(context, Intent(Settings.ACTION_SETTINGS))
+    fun settings(context: Context) = settingsPage(context, Intent(Settings.ACTION_SETTINGS))
 
     /** Android's Bluetooth settings; Google TV has no screen for that action, so its accessories page instead. */
     fun bluetooth(context: Context) {
-        if (!tryStart(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))) {
-            start(context, Intent("android.settings.SLICE_SETTINGS").putExtra("slice_uri", ACCESSORIES_SLICE))
+        if (!tryStart(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))) {
+            settingsPage(context, Intent("android.settings.SLICE_SETTINGS").putExtra("slice_uri", ACCESSORIES_SLICE))
         }
     }
+
+    /**
+     * Opens a TV Settings page as the root of a fresh Settings task, so Back returns straight to Den instead of
+     * walking through pages left over from an earlier visit to Settings.
+     */
+    fun settingsPage(context: Context, intent: Intent) = start(context, intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))
 
     /** True when an activity took the intent. */
     fun tryStart(context: Context, intent: Intent): Boolean = try {

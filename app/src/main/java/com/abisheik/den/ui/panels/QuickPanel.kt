@@ -42,7 +42,7 @@ class QuickPanel(private val activity: Activity, private val onLauncherSettings:
                 if (activity.isFinishing || activity.isDestroyed) return@launch
                 val panel = SidePanel(activity, activity.getString(R.string.sys_quick_title))
                 for (entry in available) {
-                    panel.row(activity.getString(entry.text), entry.icon) { Shortcuts.start(activity, entry.intent()) }
+                    panel.row(activity.getString(entry.text), entry.icon) { Shortcuts.settingsPage(activity, entry.intent()) }
                 }
                 panel.row(activity.getString(R.string.sys_launcher_settings), R.drawable.sys_ic_launcher) {
                     onLauncherSettings()
