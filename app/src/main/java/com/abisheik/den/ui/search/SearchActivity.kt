@@ -341,6 +341,11 @@ class SearchActivity : Activity(), TileCallbacks {
     // ---- Remote ----
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The remote's gear button opens the TV's Settings.
+        if (com.abisheik.den.system.RemoteKeys.isSettingsKey(event.keyCode, event.scanCode)) {
+            if (event.action == KeyEvent.ACTION_UP) com.abisheik.den.system.Shortcuts.settings(this)
+            return true
+        }
         val dir = when (event.keyCode) {
             KeyEvent.KEYCODE_DPAD_LEFT -> HomeNav.Dir.LEFT
             KeyEvent.KEYCODE_DPAD_RIGHT -> HomeNav.Dir.RIGHT

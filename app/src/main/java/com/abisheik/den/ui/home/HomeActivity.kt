@@ -370,6 +370,11 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (moveMode.onKey(event)) return true // D2: a moving tile owns Left/Right/Up/Down/OK/Back.
+        // The remote's gear button opens the TV's Settings.
+        if (com.abisheik.den.system.RemoteKeys.isSettingsKey(event.keyCode, event.scanCode)) {
+            if (event.action == KeyEvent.ACTION_UP) com.abisheik.den.system.Shortcuts.settings(this)
+            return true
+        }
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
                 // Home never closes. Like Google TV: Back goes to the first tile of the first row; Back again there
