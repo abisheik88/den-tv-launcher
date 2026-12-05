@@ -1,9 +1,10 @@
 <resources>
     <string name="search_hint">Search your TV</string>
-    <string name="search_idle">Apps, and titles from your apps</string>
+    <string name="search_idle">Apps, titles from your apps, and Nuvio</string>
     <string name="search_none">No results for “%1$s”</string>
     <string name="search_row_apps">Apps</string>
     <string name="search_row_continue">Continue watching</string>
+    <string name="search_row_nuvio">Nuvio</string>
     <string name="search_row_search_in">Search in your apps</string>
     <string name="search_in_app">Search %1$s</string>
 </resources>

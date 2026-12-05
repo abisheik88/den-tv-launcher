@@ -80,6 +80,10 @@
                 android:id="@+id/searchContinue"
                 layout="@layout/search_section" />
 
+            <include
+                android:id="@+id/searchNuvio"
+                layout="@layout/search_section" />
+
             <!-- One row per app with programmes is added here at run time, titled with the app's name. -->
         </LinearLayout>
     </com.abisheik.den.ui.search.SearchScrollView>

@@ -3,6 +3,7 @@ package com.abisheik.den.ui.search
 import android.app.Activity
 import android.app.SearchManager
 import android.content.Context
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -29,6 +30,9 @@ import com.abisheik.den.media.ResumeItem
 import com.abisheik.den.search.SearchCatalog
 import com.abisheik.den.search.SearchIndex
 import com.abisheik.den.search.SearchInApps
+import com.abisheik.den.search.CatalogItem
+import com.abisheik.den.search.CinemetaClient
+import com.abisheik.den.search.CinemetaParser
 import com.abisheik.den.store.StoreData
 import com.abisheik.den.system.Shortcuts
 import com.abisheik.den.ui.home.HomeNav
@@ -66,6 +70,11 @@ class SearchActivity : Activity(), TileCallbacks {
     private lateinit var appsAdapter: TileAdapter
     private lateinit var searchInAdapter: TileAdapter
     private lateinit var resumeAdapter: SearchPosterAdapter
+    /** Nuvio titles from Cinemeta, looked up online for the typed words (Nuvio has no search link of its own). */
+    private lateinit var nuvioAdapter: SearchPosterAdapter
+    private var nuvioInstalled = false
+    private var nuvioJob: Job? = null
+    private var nuvioShownFor: String? = null
     /** One results row per app with programmes, in channel order: package -> index in [rows]. */
     private val groupRows = LinkedHashMap<String, Int>()
     private var searchableApps: List<AppEntry> = emptyList()
@@ -107,6 +116,8 @@ class SearchActivity : Activity(), TileCallbacks {
         rows += row(findViewById(R.id.searchApps), getString(R.string.search_row_apps), appsAdapter)
         rows += row(findViewById(R.id.searchInApps), getString(R.string.search_row_search_in), searchInAdapter)
         rows += row(findViewById(R.id.searchContinue), getString(R.string.search_row_continue), resumeAdapter)
+        nuvioAdapter = SearchPosterAdapter(imageLoader, ::open)
+        rows += row(findViewById(R.id.searchNuvio), getString(R.string.search_row_nuvio), nuvioAdapter)
 
         field.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -170,6 +181,7 @@ class SearchActivity : Activity(), TileCallbacks {
                 }.getOrDefault(emptySet())
             }
             appsByPkg = apps.associateBy { it.packageName }
+            nuvioInstalled = NUVIO in appsByPkg
             searchableApps = SearchInApps.pick(apps, searchable, data.dock)
                 .map { it.copy(label = getString(R.string.search_in_app, it.label)) }
             catalog = withContext(Dispatchers.Default) { SearchCatalog.build(apps, data) }
@@ -216,6 +228,7 @@ class SearchActivity : Activity(), TileCallbacks {
             show(Shown.EMPTY, query)
             return
         }
+        scheduleNuvio(query)
         val index = catalog
         val searchIn = searchableApps.map { Tile.App(it) }
         searchJob = scope.launch {
@@ -267,7 +280,8 @@ class SearchActivity : Activity(), TileCallbacks {
             // Still reading Continue watching and the channels: say nothing yet rather than "no results".
             shown.isEmpty -> status.text = ""
         }
-        status.visibility = if (shown.isEmpty) View.VISIBLE else View.GONE
+        val nuvioHas = nuvioShownFor == query.trim() && nuvioAdapter.itemCount > 0
+        status.visibility = if (shown.isEmpty && !nuvioHas) View.VISIBLE else View.GONE
     }
 
     /** A row's new list is on screen: show or hide its section, and start it at its first card. */
@@ -286,6 +300,47 @@ class SearchActivity : Activity(), TileCallbacks {
         }
         // A row that held focus may have emptied (new data while browsing): never leave focus nowhere.
         if (currentFocus == null || currentFocus is RecyclerView) field.requestFocus()
+    }
+
+    // ---- Nuvio (online, Cinemeta) ----
+
+    /** Looks the typed words up in Cinemeta 0.5 s after the last key; a newer query cancels the older lookup. */
+    private fun scheduleNuvio(query: String) {
+        nuvioJob?.cancel()
+        val q = query.trim()
+        if (!nuvioInstalled || SearchIndex.normalize(q).length < 2) {
+            nuvioShownFor = null
+            if (nuvioAdapter.itemCount > 0) nuvioAdapter.submitList(emptyList()) { committed(NUVIO_ROW) }
+            return
+        }
+        if (q == nuvioShownFor) return
+        nuvioJob = scope.launch {
+            delay(NUVIO_DEBOUNCE_MS)
+            val items = withContext(Dispatchers.IO) {
+                val movies = async { CinemetaClient.search("movie", q) }
+                val series = async { CinemetaClient.search("series", q) }
+                CinemetaParser.merge(movies.await(), series.await())
+            }
+            nuvioShownFor = q
+            nuvioAdapter.submitList(items.map(::nuvioMedia)) {
+                committed(NUVIO_ROW)
+                if (items.isNotEmpty()) status.visibility = View.GONE
+            }
+        }
+    }
+
+    /** A Cinemeta title as a card that opens its details page in Nuvio (Nuvio's own intent extras, launchMode=detail). */
+    private fun nuvioMedia(item: CatalogItem): SearchMedia {
+        val open = Intent()
+            .setComponent(ComponentName(NUVIO, "$NUVIO.MainActivity"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra("contentId", item.id)
+            .putExtra("contentType", item.type)
+            .putExtra("name", item.name)
+            .putExtra("launchMode", "detail")
+        item.poster?.let { open.putExtra("poster", it) }
+        val title = if (item.year != null) "${item.name} (${item.year})" else item.name
+        return SearchMedia("cm:" + item.id, NUVIO, title, item.poster, 2f / 3f, open.toUri(Intent.URI_INTENT_SCHEME), null)
     }
 
     // ---- Opening ----
@@ -490,6 +545,10 @@ class SearchActivity : Activity(), TileCallbacks {
 
     private companion object {
         const val SEARCH_DEBOUNCE_MS = 150L
+        const val NUVIO_DEBOUNCE_MS = 500L
+        const val NUVIO = "com.nuvio.tv"
+        /** Index of the Nuvio row in [rows]: Apps, Search in your apps, Continue watching, Nuvio. */
+        const val NUVIO_ROW = 3
         /** Enough for every programme a channel publishes here (9–27 each), to search them all. */
         const val PROGRAMS_PER_CHANNEL = 60
         const val MAX_RETRIES = 3
