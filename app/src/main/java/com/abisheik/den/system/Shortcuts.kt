@@ -1,6 +1,7 @@
 package com.abisheik.den.system
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -11,6 +12,12 @@ import com.abisheik.den.R
 object Shortcuts {
     /** Google TV's "Remotes and accessories" page, as its Settings opens it (verified on the BRAVIA BF1). */
     const val ACCESSORIES_SLICE = "content://com.android.tv.settings.accessories.sliceprovider/general"
+
+    /** SystemUI's "start the screensaver now" activity. */
+    val SCREENSAVER = ComponentName("com.android.systemui", "com.android.systemui.Somnambulator")
+
+    /** Starts the TV's screensaver now. True when it started. */
+    fun startScreensaver(context: Context): Boolean = tryStart(context, Intent(Intent.ACTION_MAIN).setComponent(SCREENSAVER))
 
     fun wifi(context: Context) = settingsPage(context, Intent(Settings.ACTION_WIFI_SETTINGS))
 

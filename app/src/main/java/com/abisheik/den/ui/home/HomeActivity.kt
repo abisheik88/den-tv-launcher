@@ -372,8 +372,11 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         if (moveMode.onKey(event)) return true // D2: a moving tile owns Left/Right/Up/Down/OK/Back.
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
-                // Home never closes: Back goes to the first tile of the first row.
-                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) goToTop()
+                // Home never closes. Like Google TV: Back goes to the first tile of the first row; Back again there
+                // starts the screensaver (the TV's own power settings then turn it off after its idle time).
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    if (atFirstTile()) startScreensaver() else goToTop()
+                }
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> if (onDpad(event, HomeNav.Dir.LEFT)) return true
@@ -496,6 +499,17 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         }
         val count = if (row >= 0) rowsAdapter.tileCounts()[row] else 0
         if (row >= 0 && count > 0) focusTile(row, ref.column.coerceAtMost(count - 1), ref.itemId, 0) else restoreLastTile()
+    }
+
+    /** Focus is on the first tile of the first row (where Back takes you). */
+    private fun atFirstTile(): Boolean {
+        val hit = tileOf(currentFocus) ?: return false
+        return hit.row == 0 && hit.column == 0
+    }
+
+    /** Starts the TV's screensaver now, as Google TV's home does on a second Back. */
+    private fun startScreensaver() {
+        if (!Shortcuts.startScreensaver(this)) goToTop()
     }
 
     private fun restoreLastTile() {
