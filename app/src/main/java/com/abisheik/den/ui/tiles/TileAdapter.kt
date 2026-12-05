@@ -1,9 +1,14 @@
 package com.abisheik.den.ui.tiles
 
+import android.animation.ValueAnimator
 import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AccelerateDecelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.DiffUtil
@@ -82,7 +87,40 @@ class TileAdapter(
     }
 
     /** Safety net: a tile that comes back on screen without its art (and no load running) loads it again. */
-    override fun onViewAttachedToWindow(holder: Holder) = holder.ensureArt()
+    override fun onViewAttachedToWindow(holder: Holder) {
+        holder.ensureArt()
+        holder.applyMoveLook()
+    }
+
+    // ---- Move mode (D2): the look only; ui/home/MoveMode does the moving. ----
+
+    /** The tile being moved (its key), or null; it moves among the first [movableCount] tiles. */
+    private var movingKey: String? = null
+    private var movableCount = 0
+    private var list: RecyclerView? = null
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        list = recyclerView
+    }
+
+    override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        if (list === recyclerView) list = null
+    }
+
+    /** Starts ([key] = the moving tile's key, among the first [movable] tiles) or ends (null) the move look. */
+    fun setMoving(key: String?, movable: Int) {
+        movingKey = key
+        movableCount = movable
+        refreshMoveLook()
+    }
+
+    /** Updates the tiles on screen, e.g. the moving tile's arrows after a swap. */
+    fun refreshMoveLook() {
+        val rv = list ?: return
+        for (i in 0 until rv.childCount) {
+            (rv.getChildViewHolder(rv.getChildAt(i)) as? Holder)?.applyMoveLook()
+        }
+    }
 
     inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
         private val card: View = view.findViewById(R.id.card)
@@ -95,6 +133,10 @@ class TileAdapter(
         private var job: Job? = null
         /** The package whose art is on screen, so a refresh of the same tile keeps it until new art is ready. */
         private var shownArt: String? = null
+        /** Move mode: the card's normal focus ring, and the move frame with its pulse while this tile moves. */
+        private val focusRing: Drawable? = card.foreground
+        private var moveFrame: LayerDrawable? = null
+        private var pulse: ValueAnimator? = null
 
         init {
             view.setOnClickListener {
@@ -124,6 +166,7 @@ class TileAdapter(
                 is Tile.App -> bindApp(t.app)
                 Tile.AllApps -> bindAllApps()
             }
+            applyMoveLook()
         }
 
         private fun bindApp(app: AppEntry) {
@@ -212,6 +255,7 @@ class TileAdapter(
         }
 
         fun stopAnimations() {
+            endMoveLook(animate = false)
             banner.animate().cancel()
             fallback.animate().cancel()
             banner.alpha = 1f
@@ -228,8 +272,73 @@ class TileAdapter(
             job?.cancel()
             job = null
             tile = null
+            endMoveLook(animate = false)
             showBlank()
             resetFocusLook()
+        }
+
+        /** Move mode: lifted, with a pulsing ring and an arrow on each side it can still move to. */
+        fun applyMoveLook() {
+            val key = movingKey
+            if (key == null || tile?.key != key) {
+                endMoveLook(animate = true)
+                return
+            }
+            val frame = moveFrame ?: beginMoveLook()
+            val pos = bindingAdapterPosition
+            frame.findDrawableByLayerId(R.id.menu_move_left)?.alpha = if (pos > 0) OPAQUE else 0
+            frame.findDrawableByLayerId(R.id.menu_move_right)?.alpha =
+                if (pos != RecyclerView.NO_POSITION && pos < movableCount - 1) OPAQUE else 0
+        }
+
+        private fun beginMoveLook(): LayerDrawable {
+            val res = itemView.resources
+            val frame = itemView.context.getDrawable(R.drawable.menu_move_frame)!!.mutate() as LayerDrawable
+            moveFrame = frame
+            card.foreground = frame
+            val ring = frame.findDrawableByLayerId(R.id.menu_move_ring)
+            pulse = ValueAnimator.ofInt(OPAQUE, PULSE_LOW).apply {
+                duration = res.getInteger(R.integer.den_motion_fade) * PULSE_STEPS
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = AccelerateDecelerateInterpolator()
+                addUpdateListener { ring?.alpha = it.animatedValue as Int }
+                start()
+            }
+            // Above its neighbours while they slide past (no background on the tile itself, so no shadow).
+            itemView.translationZ = 1f
+            card.animate()
+                .scaleX(MOVE_SCALE).scaleY(MOVE_SCALE)
+                .translationY(-res.getDimension(R.dimen.menu_move_lift))
+                .setDuration(FocusAnim.duration(card))
+                .setInterpolator(moveEase)
+                .start()
+            return frame
+        }
+
+        /** Back to the normal tile; [animate] settles a still-focused tile to its focus scale. */
+        private fun endMoveLook(animate: Boolean) {
+            if (moveFrame == null) return
+            pulse?.cancel()
+            pulse = null
+            moveFrame = null
+            card.foreground = focusRing
+            itemView.translationZ = 0f
+            if (animate && itemView.isFocused) {
+                card.animate()
+                    .scaleX(FocusAnim.TILE_SCALE).scaleY(FocusAnim.TILE_SCALE)
+                    .translationY(0f)
+                    .setDuration(FocusAnim.duration(card))
+                    .setInterpolator(moveEase)
+                    .start()
+            } else {
+                card.animate().cancel()
+                card.translationY = 0f
+                if (!itemView.isFocused) {
+                    card.scaleX = 1f
+                    card.scaleY = 1f
+                }
+            }
         }
     }
 
@@ -241,6 +350,13 @@ class TileAdapter(
 
     companion object {
         const val VIEW_TYPE = 1
+
+        /** Move mode: the moving tile's scale, and its ring pulsing between opaque and [PULSE_LOW]. */
+        private const val MOVE_SCALE = 1.10f
+        private const val OPAQUE = 255
+        private const val PULSE_LOW = 96
+        private const val PULSE_STEPS = 3L
+        private val moveEase = DecelerateInterpolator(1.6f)
 
         /** Shared by every tile list, so a tile keeps its id when its row moves to another holder. Main thread only. */
         private val ids = StableIds()

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Move mode: the tile's ring (pulsed from code) and an arrow on each side it can still move to. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/menu_move_ring">
+        <shape android:shape="rectangle">
+            <stroke android:width="@dimen/den_focus_stroke" android:color="@color/den_focus" />
+            <corners android:radius="@dimen/den_radius" />
+        </shape>
+    </item>
+    <item
+        android:id="@+id/menu_move_left"
+        android:width="@dimen/menu_move_arrow"
+        android:height="@dimen/menu_move_arrow"
+        android:drawable="@drawable/menu_move_arrow_left"
+        android:gravity="start|center_vertical"
+        android:start="@dimen/menu_move_arrow_inset" />
+    <item
+        android:id="@+id/menu_move_right"
+        android:width="@dimen/menu_move_arrow"
+        android:height="@dimen/menu_move_arrow"
+        android:drawable="@drawable/menu_move_arrow_right"
+        android:end="@dimen/menu_move_arrow_inset"
+        android:gravity="end|center_vertical" />
+</layer-list>

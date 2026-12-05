@@ -1,0 +1,21 @@
+<resources>
+    <!-- Hold-OK menu on an app tile. -->
+    <string name="menu_open">Open</string>
+    <string name="menu_move">Move</string>
+    <string name="menu_pin">Pin to Your apps</string>
+    <string name="menu_unpin">Remove from Your apps</string>
+    <string name="menu_add_to_group">Add to group</string>
+    <string name="menu_remove_from_group">Remove from this group</string>
+    <string name="menu_hide">Hide</string>
+    <string name="menu_app_info">App info</string>
+    <string name="menu_uninstall">Uninstall</string>
+
+    <!-- Add to group panel and the new-group prompt. -->
+    <string name="menu_new_group">New group…</string>
+    <string name="menu_new_group_title">New group</string>
+
+    <!-- Continue watching and app-row cards. -->
+    <string name="menu_open_app">Open app</string>
+    <string name="menu_remove_resume">Remove from Continue watching</string>
+    <string name="menu_hide_row">Hide this row</string>
+</resources>

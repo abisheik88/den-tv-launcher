@@ -21,6 +21,7 @@ import com.abisheik.den.home.FocusRules
 import com.abisheik.den.home.RowBuilder
 import com.abisheik.den.store.StoreData
 import com.abisheik.den.ui.apps.AllAppsActivity
+import com.abisheik.den.ui.menu.HomeMenus
 import com.abisheik.den.ui.tiles.OpenApp
 import com.abisheik.den.ui.tiles.TileCallbacks
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,11 @@ class HomeActivity : Activity(), TileCallbacks {
     private var lastTile: TileRef? = null
 
     private class TileHit(val row: Int, val tiles: RecyclerView, val view: View, val column: Int)
+
+    // D2: hold-OK menus and move mode.
+    private val menus by lazy { HomeMenus(this) { reload() } }
+    private val moveMode by lazy { MoveMode(scope, den.store) { reload() } }
+    // D2 end
 
     private val reloadRunnable = Runnable { reload() }
     private val ensureFocusRunnable = Runnable { ensureFocus() }
@@ -100,6 +106,7 @@ class HomeActivity : Activity(), TileCallbacks {
 
     override fun onStop() {
         super.onStop()
+        moveMode.finish(notify = false) // D2: leaving Home drops a moving tile and saves; onStart reloads.
         topBar.stop()
         if (receiverOn) {
             runCatching { unregisterReceiver(packageReceiver) }
@@ -119,6 +126,7 @@ class HomeActivity : Activity(), TileCallbacks {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        moveMode.finish() // D2: Home drops a moving tile and saves the order, then goes to the top.
         if (firstFocusDone) goToTop()
     }
 
@@ -155,7 +163,16 @@ class HomeActivity : Activity(), TileCallbacks {
     override fun onApp(app: AppEntry) = OpenApp.open(this, scope, app)
 
     override fun onAppLongPress(app: AppEntry, view: View) {
-        // The hold-OK menu comes with the menus task.
+        // D2: the hold-OK menu for the tile's row; its Move starts move mode on that tile.
+        if (moveMode.active) return
+        val rowId = tileOf(view)?.let { rowsAdapter.currentList.getOrNull(it.row)?.id } ?: return
+        menus.forApp(app, rowId) {
+            // Found again by row id: a refresh while the menu was open may have rebound the row.
+            val row = rowsAdapter.positionOf(rowId)
+            val tiles = (rows.findViewHolderForAdapterPosition(row) as? RowsAdapter.RowHolder)?.tiles
+            if (tiles != null) moveMode.start(tiles, rowId, app.packageName)
+        }
+        // D2 end
     }
 
     override fun onAllApps() {
@@ -165,6 +182,7 @@ class HomeActivity : Activity(), TileCallbacks {
     // ---- Remote ----
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (moveMode.onKey(event)) return true // D2: a moving tile owns Left/Right/Up/Down/OK/Back.
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
                 // Home never closes: Back goes to the first tile of the first row.
