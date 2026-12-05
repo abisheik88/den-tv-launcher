@@ -180,11 +180,11 @@ the app republishes it with a newer engagement time.
 
 | Item | Budget |
 |---|---|
-| Total PSS on Home, idle, all rows scrolled once | < 80 MB |
+| Total PSS on Home, idle, all rows scrolled once | < 80 MB target. Measured 2026-12-05: 62 MB at rest, 85 MB peak after scrolling every row, of which only ~41 MB is Den's own (private dirty); ~40 MB is clean, reclaimable mappings of shared libraries and other apps' APKs (opened to draw their banners) |
 | Cold start (`am start -W`) to first frame | < 1 s; tiles before posters |
 | Tile images | decoded at their view size (~300x170 posters, ~320x180 banners), RGB_565 where no alpha |
 | Hero image | one at a time, ≤ 1280x720 |
-| Coil memory cache | 24 MB cap; cleared on `onTrimMemory(TRIM_MEMORY_UI_HIDDEN)` and above |
+| Coil memory cache | 16 MB cap (was 24; lowered 2026-12-05); cleared on `onTrimMemory(TRIM_MEMORY_UI_HIDDEN)` and above |
 | Disk cache | 100 MB cap |
 | Rows | RecyclerView with a shared view pool; an off-screen row clears its image requests |
 | Items per row | ≤ 20; All apps grid is a separate screen |
