@@ -31,8 +31,6 @@ data class StoreData(
             "com.amazon.amazonvideo.livingroom",
             "com.nuvio.tv",
             "in.startv.hotstar",
-            "com.crunchyroll.crunchyroid",
-            "com.stremio.one",
         )
     }
 }

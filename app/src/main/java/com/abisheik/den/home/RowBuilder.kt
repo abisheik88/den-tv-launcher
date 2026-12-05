@@ -7,7 +7,6 @@ import com.abisheik.den.store.StoreData
 /** Turns apps, Continue watching, channels and the user's settings into Home's rows, top to bottom. Pure. */
 object RowBuilder {
     const val MAX_ITEMS = 20
-    const val RECENTS_IN_ROW = 5
     const val CONTINUE = "continue"
     const val YOUR_APPS = "your_apps"
     const val ALL_APPS = "all_apps"
@@ -25,9 +24,8 @@ object RowBuilder {
         val resumeItems = ResumeRules.visible(resume, data.dismissed).filter { it.packageName !in data.hidden }
         if (resumeItems.isNotEmpty()) rows += ResumeRow(resumeItems)
 
-        val core = (data.dock + data.pinned).distinct()
-        val recent = data.recents.filter { it !in core && it in byPkg }.take(RECENTS_IN_ROW)
-        val yours = (core + recent).mapNotNull { byPkg[it] }.take(MAX_ITEMS)
+        // Exactly the user's choice: the dock, then apps they pinned. (Recents are tracked for search, not shown here.)
+        val yours = (data.dock + data.pinned).distinct().mapNotNull { byPkg[it] }.take(MAX_ITEMS)
         if (yours.isNotEmpty()) rows += AppsRow(YOUR_APPS, "Your apps", yours)
 
         channels

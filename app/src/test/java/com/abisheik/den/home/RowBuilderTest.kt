@@ -25,10 +25,10 @@ class RowBuilderTest {
         assertEquals(listOf("yt", "prime"), yours.apps.map { it.packageName })
     }
 
-    @Test fun recentsFollowPinsWithoutDuplicates() {
-        val rows = RowBuilder.build(apps, data.copy(pinned = listOf("vlc"), recents = listOf("prime", "m", "a")))
+    @Test fun yourAppsIsDockThenPinsAndNeverRecents() {
+        val rows = RowBuilder.build(apps, data.copy(pinned = listOf("vlc", "prime"), recents = listOf("m", "a")))
         val yours = rows.first { it.id == RowBuilder.YOUR_APPS } as AppsRow
-        assertEquals(listOf("yt", "prime", "vlc", "m", "a"), yours.apps.map { it.packageName })
+        assertEquals(listOf("yt", "prime", "vlc"), yours.apps.map { it.packageName })
     }
 
     @Test fun allAppsIsTheRestAlphabeticalWithTheGridTile() {

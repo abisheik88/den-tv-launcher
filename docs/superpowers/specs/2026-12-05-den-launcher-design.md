@@ -82,8 +82,8 @@ Top to bottom:
    thin band that still shows the title; it expands again when focus returns.
 3. **Continue watching.** Watch Next items, newest `last_engagement_time_utc_millis` first, at most 20.
    Poster with a progress bar (`last_playback_position_millis / duration_millis`), title below.
-4. **Your apps.** Dock order first (YouTube, Prime Video, Nuvio, JioHotstar, Crunchyroll, Stremio), then
-   the other pinned apps, then the 5 apps most recently opened from Den that are not already in the row.
+4. **Your apps.** Exactly 4 by default: YouTube, Prime Video, Nuvio, JioHotstar (user's choice, 2026-12-05),
+   then any apps the user pins. Recently opened apps are not added to this row.
 5. **App rows** the user enabled (e.g. YouTube recommendations), each titled with the channel's
    display name, at most 20 items.
 6. **Groups**, in the user's order.
@@ -254,7 +254,6 @@ screen-on receiver is added only if the check fails.
 - Watch Next cursor mapping (missing title, null duration, bad intent URI, ordering, the 20 cap)
 - Dismissed-item rule (hidden until the engagement time is newer)
 - Store round trip and corrupt-file fallback
-- Recently opened apps rule (5 most recent, not already in the row)
 - Row and group ordering
 - Column-keeping rule for Up/Down
 - Search matching
