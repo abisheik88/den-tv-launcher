@@ -1,0 +1,5 @@
+<resources>
+    <!-- Hero, Continue watching and app rows. -->
+    <string name="home_resume">Resume</string>
+    <string name="home_allow_listings">Allow TV listings</string>
+</resources>

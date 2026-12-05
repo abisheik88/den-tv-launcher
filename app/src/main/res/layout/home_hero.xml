@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+The hero, inside Home's heroContainer. The container is only the band's height: the full hero overflows it, and the
+rows below are moved down (by translation, never by layout) while it is expanded. Nothing here takes focus.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/den_hero_h"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:importantForAccessibility="noHideDescendants">
+
+    <FrameLayout
+        android:id="@+id/heroFull"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <!-- The picture, faded out towards its left half, top and bottom so it melts into the background. -->
+        <com.abisheik.den.ui.home.HeroArt
+            android:id="@+id/heroArt"
+            android:layout_width="@dimen/home_hero_image_w"
+            android:layout_height="match_parent"
+            android:layout_gravity="end" />
+
+        <LinearLayout
+            android:id="@+id/heroText"
+            android:layout_width="@dimen/home_hero_text_w"
+            android:layout_height="match_parent"
+            android:layout_marginStart="@dimen/den_edge"
+            android:gravity="bottom"
+            android:orientation="vertical"
+            android:paddingBottom="@dimen/home_hero_pad_bottom">
+
+            <ImageView
+                android:id="@+id/heroLogo"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/home_hero_logo_h"
+                android:layout_marginBottom="10dp"
+                android:background="@drawable/home_logo_bg"
+                android:clipToOutline="true"
+                android:scaleType="centerCrop" />
+
+            <TextView
+                android:id="@+id/heroTitle"
+                style="@style/Den.Text.Display"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:lineSpacingMultiplier="1.05"
+                android:maxLines="2" />
+
+            <TextView
+                android:id="@+id/heroDetail"
+                style="@style/Den.Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:ellipsize="end"
+                android:singleLine="true" />
+
+            <TextView
+                android:id="@+id/heroResume"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/home_hero_chip_h"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/home_chip_bg"
+                android:drawableStart="@drawable/home_ic_play"
+                android:drawablePadding="6dp"
+                android:focusable="false"
+                android:fontFamily="sans-serif-medium"
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
+                android:paddingStart="10dp"
+                android:paddingEnd="16dp"
+                android:singleLine="true"
+                android:text="@string/home_resume"
+                android:textColor="@color/den_on_focus"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Collapsed: only the title, in the band's height. -->
+    <TextView
+        android:id="@+id/heroBand"
+        style="@style/Den.Text.Title"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/den_hero_band_h"
+        android:layout_marginStart="@dimen/den_edge"
+        android:layout_marginEnd="@dimen/den_edge"
+        android:alpha="0"
+        android:ellipsize="end"
+        android:gravity="center_vertical"
+        android:singleLine="true"
+        android:visibility="invisible" />
+</FrameLayout>
