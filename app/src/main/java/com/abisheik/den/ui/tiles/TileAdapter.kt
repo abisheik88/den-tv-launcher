@@ -71,10 +71,18 @@ class TileAdapter(
 
     override fun onViewRecycled(holder: Holder) = holder.recycle()
 
+    /**
+     * A tile still animating its focus look can't be recycled. Only stop the animation here: RecyclerView may keep
+     * this holder in its cache and show it again at the same position without rebinding, so it must keep its tile
+     * and art (blanking it here left tiles empty after a fast scroll).
+     */
     override fun onFailedToRecycleView(holder: Holder): Boolean {
-        holder.recycle()
+        holder.stopAnimations()
         return true
     }
+
+    /** Safety net: a tile that comes back on screen without its art (and no load running) loads it again. */
+    override fun onViewAttachedToWindow(holder: Holder) = holder.ensureArt()
 
     inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
         private val card: View = view.findViewById(R.id.card)
@@ -201,6 +209,19 @@ class TileAdapter(
             card.translationZ = 0f
             label.animate().cancel()
             label.alpha = 0f
+        }
+
+        fun stopAnimations() {
+            banner.animate().cancel()
+            fallback.animate().cancel()
+            banner.alpha = 1f
+            fallback.alpha = 1f
+            resetFocusLook()
+        }
+
+        fun ensureArt() {
+            val app = (tile as? Tile.App)?.app ?: return
+            if (shownArt != app.packageName && job?.isActive != true) bindApp(app)
         }
 
         fun recycle() {
