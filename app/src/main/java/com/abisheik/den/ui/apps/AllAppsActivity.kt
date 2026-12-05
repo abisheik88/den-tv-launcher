@@ -11,6 +11,7 @@ import com.abisheik.den.DenApp
 import com.abisheik.den.R
 import com.abisheik.den.apps.AppEntry
 import com.abisheik.den.home.RowBuilder
+import com.abisheik.den.ui.menu.HomeMenus
 import com.abisheik.den.store.StoreData
 import com.abisheik.den.ui.home.HomeNav
 import com.abisheik.den.ui.tiles.OpenApp
@@ -62,6 +63,11 @@ class AllAppsActivity : Activity(), TileCallbacks {
 
     override fun onStart() {
         super.onStart()
+        reload()
+    }
+
+    /** Loads the grid; after a menu change (Hide, ...) focus stays at the same place via [ensureFocus]. */
+    private fun reload() {
         loadJob?.cancel()
         loadJob = scope.launch {
             val tiles = withContext(Dispatchers.IO) {
@@ -92,9 +98,10 @@ class AllAppsActivity : Activity(), TileCallbacks {
 
     override fun onApp(app: AppEntry) = OpenApp.open(this, scope, app)
 
-    override fun onAppLongPress(app: AppEntry, view: View) {
-        // The hold-OK menu comes with the menus task.
-    }
+    /** The same hold-OK menu as on Home (no Move: the grid is alphabetical). */
+    private val menus by lazy { HomeMenus(this) { reload() } }
+
+    override fun onAppLongPress(app: AppEntry, view: View) = menus.forApp(app, RowBuilder.ALL_APPS) {}
 
     override fun onAllApps() = Unit
 

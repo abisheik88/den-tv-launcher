@@ -70,7 +70,6 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     private lateinit var rowsAdapter: RowsAdapter
     private lateinit var hero: Hero
     private lateinit var glow: HeroGlow
-    private lateinit var appTitle: TextView
     private lateinit var providerWatcher: TvProviderWatcher
     private var lastData: StoreData? = null
 
@@ -131,7 +130,6 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         hero = Hero(heroContainer, rows.parent as View, den.imageLoader, logos)
         // The glow replaces the root's flat black (the window behind it is black too).
         glow = HeroGlow(heroContainer.parent as View, scope)
-        appTitle = findViewById(R.id.appTitle)
         // Provider changes matter only when Home shows something from the provider.
         providerWatcher = TvProviderWatcher(this) {
             val d = lastData
@@ -321,8 +319,6 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         val focused = (posterOf(tileOf(currentFocus)) as? Poster.Resume)?.item?.key
         hero.bind(resume, focused, animate)
         hero.setExpanded(HeroRules.expanded(heroFocus(currentFocus), hero.expanded), animate)
-        // The big focused-app name stands in for the hero while there is none (Continue watching off).
-        appTitle.visibility = if (resume.isEmpty()) View.VISIBLE else View.GONE
     }
 
     /** Tints the glow from [pkg]'s banner. Right after Home opens the banner may still be drawing: try again shortly. */
@@ -337,29 +333,20 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         }
     }
 
-    /** The big title: a quick fade to the new text, only when it changes. */
-    private fun setAppTitle(text: CharSequence) {
-        if (appTitle.text.toString() == text.toString()) return
-        appTitle.animate().cancel()
-        appTitle.text = text
-        appTitle.alpha = 0.25f
-        appTitle.animate().alpha(1f).setDuration(FocusAnim.duration(appTitle)).start()
-    }
+
 
     /** Focus moved: expand or collapse the hero, show the focused item in it, and tint the glow. */
     private fun onHeroFocus(now: View?, hit: TileHit?) {
         hero.setExpanded(HeroRules.expanded(heroFocus(now, hit), hero.expanded), animate = true)
         if (hit == null) return // The bar or nowhere: hero and glow stay as they are.
-        // An app tile: its name as the title and its banner's colour as the glow, like the old launcher.
+        // An app tile: its banner's colour as the glow, like the old launcher (its name shows under the tile).
         (hit.tiles.adapter as? TileAdapter)?.let { tiles ->
             val app = tiles.appAt(hit.column)
-            setAppTitle(app?.label ?: getString(R.string.home_all_apps))
             if (app == null) glow.clear() else followAppGlow(app.packageName, 0)
             return
         }
         val holder = hit.tiles.getChildViewHolder(hit.view) as? PosterAdapter.Holder
         val poster = holder?.poster
-        if (poster is Poster.Program) setAppTitle(poster.item.title)
         if (poster is Poster.Resume) hero.focusOn(poster.item)
         if (holder != null && poster != null) {
             glow.follow(holder.glowKey, holder.art, holder.fallbackColor)
