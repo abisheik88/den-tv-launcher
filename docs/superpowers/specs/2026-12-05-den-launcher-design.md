@@ -20,7 +20,8 @@ APK size is not a constraint.
   button stays unmapped, as now.
 - No background service, scheduled job, polling, analytics or telemetry. No blur, no video backgrounds.
 - No plugins, accounts, media-server integrations or phone remote (the things that make Lounge heavy).
-- No change to the screensaver (Aerial Views) or to the debloat state.
+- No change to the debloat state. Aerial Views stays the screensaver until Den's own screensaver (step 6)
+  has been checked on the TV; uninstalling Aerial Views after that is the user's call.
 
 ## Decisions
 
@@ -38,7 +39,7 @@ APK size is not a constraint.
 | Permission | Why |
 |---|---|
 | `android.permission.READ_TV_LISTINGS` | Read other apps' Watch Next and preview-channel rows. Dangerous permission, granted at install with `pm grant`. Without it TvProvider returns only the caller's own rows. |
-| `android.permission.INTERNET` | Poster and hero image downloads from the URIs apps publish |
+| `android.permission.INTERNET` | Poster and hero image downloads from the URIs apps publish; the screensaver's weather (Open-Meteo, while the screensaver is showing) |
 | `android.permission.QUERY_ALL_PACKAGES` | List every launchable app |
 | `android.permission.ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | Wi-Fi pill state and label |
 | `android.permission.ACCESS_FINE_LOCATION` | Only so Android reveals the Wi-Fi network name to the pill (granted with `pm grant`, as the current launcher does). No location is read. Without it the pill says "Wi-Fi". |
@@ -128,6 +129,27 @@ greeting name.
 - Focus: white outline and a 1.06× scale.
 - Animations: fades and translations of about 150 ms. Hero image crossfade.
 - Font: system sans (Roboto / Google Sans if present).
+
+### Screensaver (`dream`)
+
+A `DreamService` (`com.abisheik.den/.dream.DenDream`, `BIND_DREAM_SERVICE`), selected with
+`settings put secure screensaver_components com.abisheik.den/.dream.DenDream`.
+
+- **Pictures:** JPEGs in Den's own external folder, `/sdcard/Android/data/com.abisheik.den/files/screensaver/`
+  (pushed with `adb push`; no storage permission needed). The 20 prepared 1920x1080 pictures from
+  `~/tv-debloat/wallpapers-tv/` go there. Shuffled order. Each shows for 20 s, with a 1.5 s crossfade and a
+  slow zoom (1.0→1.06 over the 20 s, one `ViewPropertyAnimator` per picture). Only the current and
+  next picture are decoded (RGB_565, at the 1920x1080 screen size, about 4 MB each).
+- **Overlay:** bottom-left: the full date (28sp) above the time (60sp, normal weight). Top-right: the
+  weather, e.g. "30° ☁ Haze · Chennai" (28sp). Each new picture moves the overlay to the other side, to
+  avoid burn-in.
+- **Weather:** Open-Meteo's forecast API (no key or account) for Chennai's fixed coordinates
+  (13.08, 80.27); `current=temperature_2m,weather_code`, Celsius. WMO weather codes are mapped to a short
+  summary and an icon. Fetched when the screensaver starts and then every 30 minutes while it shows;
+  never otherwise. The last result is cached with its time; if it is over 3 hours old it is hidden. A
+  failed fetch hides the weather and keeps the clock.
+- **Waking:** any key ends the screensaver (standard `DreamService` behaviour, not interactive).
+- No pictures in the folder: black background with the clock and weather only.
 
 ## Data flow
 
@@ -240,6 +262,8 @@ Each step ends with on-TV checks and a screenshot.
 3. App rows from preview channels, plus the setting to choose them.
 4. Hold-OK menus, move mode, hide and groups.
 5. Search, then the launcher settings screen.
+6. Screensaver (`DenDream`), pictures pushed to Den's folder, selected as the TV's screensaver. Aerial
+   Views stays installed until the user decides.
 
 ## Risks
 
