@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Den screensaver: two stacked pictures for crossfading, then the corner scrims and the overlays.
+     The overlays start bottom-left (clock) and top-right (weather); DenDream mirrors them with each picture. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/den_bg">
+
+    <FrameLayout
+        android:id="@+id/dream_pictures"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ImageView
+            android:id="@+id/dream_picture_a"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+
+        <ImageView
+            android:id="@+id/dream_picture_b"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop" />
+    </FrameLayout>
+
+    <!-- 900dp square squashed to 900x405dp from its bottom edge: an elliptical glow around the corner. -->
+    <View
+        android:id="@+id/dream_scrim_clock"
+        android:layout_width="900dp"
+        android:layout_height="900dp"
+        android:layout_gravity="bottom|start"
+        android:background="@drawable/dream_scrim_bottom_start"
+        android:scaleY="0.45"
+        android:transformPivotX="0dp"
+        android:transformPivotY="900dp" />
+
+    <!-- 640dp square squashed to 640x256dp from its top edge. -->
+    <View
+        android:id="@+id/dream_scrim_weather"
+        android:layout_width="640dp"
+        android:layout_height="640dp"
+        android:layout_gravity="top|end"
+        android:background="@drawable/dream_scrim_top_end"
+        android:scaleY="0.4"
+        android:transformPivotX="0dp"
+        android:transformPivotY="0dp"
+        android:visibility="invisible" />
+
+    <LinearLayout
+        android:id="@+id/dream_clock"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="@dimen/den_edge"
+        android:layout_marginEnd="@dimen/den_edge"
+        android:layout_marginBottom="@dimen/den_edge"
+        android:gravity="start"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/dream_date"
+            style="@style/Den.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:shadowColor="@color/den_scrim"
+            android:shadowDy="1"
+            android:shadowRadius="6"
+            android:singleLine="true"
+            android:textSize="28sp" />
+
+        <TextView
+            android:id="@+id/dream_time"
+            style="@style/Den.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:fontFamily="sans-serif"
+            android:letterSpacing="-0.01"
+            android:shadowColor="@color/den_scrim"
+            android:shadowDy="1"
+            android:shadowRadius="6"
+            android:singleLine="true"
+            android:textSize="60sp"
+            android:textStyle="normal" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/dream_weather"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginStart="@dimen/den_edge"
+        android:layout_marginTop="@dimen/den_edge"
+        android:layout_marginEnd="@dimen/den_edge"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="invisible">
+
+        <TextView
+            android:id="@+id/dream_temp"
+            style="@style/Den.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:shadowColor="@color/den_scrim"
+            android:shadowDy="1"
+            android:shadowRadius="6"
+            android:singleLine="true"
+            android:textSize="28sp" />
+
+        <ImageView
+            android:id="@+id/dream_weather_icon"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="12dp"
+            android:importantForAccessibility="no"
+            android:tint="@color/den_text" />
+
+        <TextView
+            android:id="@+id/dream_weather_text"
+            style="@style/Den.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:shadowColor="@color/den_scrim"
+            android:shadowDy="1"
+            android:shadowRadius="6"
+            android:singleLine="true"
+            android:textSize="28sp" />
+    </LinearLayout>
+</FrameLayout>
