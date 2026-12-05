@@ -5,37 +5,59 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import coil.imageLoader
 import com.abisheik.den.DenApp
 import com.abisheik.den.R
 import com.abisheik.den.apps.AppEntry
+import com.abisheik.den.home.ChannelPrograms
 import com.abisheik.den.home.FocusRules
+import com.abisheik.den.home.HomeRow
+import com.abisheik.den.home.ProgramsRow
+import com.abisheik.den.home.ResumeRow
 import com.abisheik.den.home.RowBuilder
+import com.abisheik.den.media.ResumeItem
+import com.abisheik.den.media.TvProviderWatcher
 import com.abisheik.den.store.StoreData
+import com.abisheik.den.system.Shortcuts
 import com.abisheik.den.ui.apps.AllAppsActivity
+import com.abisheik.den.ui.menu.HomeMenus
+import com.abisheik.den.ui.posters.AppLogos
+import com.abisheik.den.ui.posters.Poster
+import com.abisheik.den.ui.posters.PosterAdapter
+import com.abisheik.den.ui.posters.PosterCallbacks
+import com.abisheik.den.ui.posters.PosterRules
 import com.abisheik.den.ui.tiles.OpenApp
 import com.abisheik.den.ui.tiles.TileCallbacks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Den's Home: the top bar above rows of app tiles. Every D-pad move is decided by [HomeNav] (no system focus search),
- * so focus stops at row ends, keeps its column between rows and never jumps. Data reloads in [onStart] and on package
- * changes; rows diff in place, so a refresh neither flickers nor moves focus.
+ * Den's Home: the top bar, the hero, then Continue watching, app tiles and app rows. Every D-pad move is decided by
+ * [HomeNav] (no system focus search), so focus stops at row ends, keeps its column between rows and never jumps. Data
+ * reloads in [onStart], on package changes and when apps write to the TV provider; rows diff in place, so a refresh
+ * neither flickers nor moves focus.
  */
-class HomeActivity : Activity(), TileCallbacks {
+class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     private val scope = MainScope()
     private val main = Handler(Looper.getMainLooper())
     private lateinit var den: DenApp
@@ -43,6 +65,14 @@ class HomeActivity : Activity(), TileCallbacks {
     private lateinit var pillBar: ViewGroup
     private lateinit var rows: RecyclerView
     private lateinit var rowsAdapter: RowsAdapter
+    private lateinit var hero: Hero
+    private lateinit var glow: HeroGlow
+    private lateinit var providerWatcher: TvProviderWatcher
+
+    /** Installed apps by package, from the last load. */
+    private var appsByPkg: Map<String, AppEntry> = emptyMap()
+    /** The last loaded app list, reused by TV provider refreshes; null after a package change. */
+    private var appsCache: List<AppEntry>? = null
 
     private var loadJob: Job? = null
     private var firstFocusDone = false
@@ -76,12 +106,19 @@ class HomeActivity : Activity(), TileCallbacks {
         setBarFocusable(false)
 
         rows = findViewById(R.id.rows)
-        rowsAdapter = RowsAdapter(den.art, scope, this)
+        val logos = AppLogos(den.art, scope) { appsByPkg[it] }
+        rowsAdapter = RowsAdapter(den.art, scope, this, logos, den.imageLoader, this)
         rows.layoutManager = RowsLayoutManager(this)
         rows.itemAnimator = null
         rows.setHasFixedSize(true)
         rows.adapter = rowsAdapter
         rows.viewTreeObserver.addOnGlobalFocusChangeListener { _, now -> onFocusMoved(now) }
+
+        val heroContainer = findViewById<FrameLayout>(R.id.heroContainer)
+        hero = Hero(heroContainer, rows.parent as View, den.imageLoader, logos)
+        // The glow replaces the root's flat black (the window behind it is black too).
+        glow = HeroGlow(heroContainer.parent as View, scope)
+        providerWatcher = TvProviderWatcher(this) { reload(refreshApps = false) }
     }
 
     override fun onStart() {
@@ -95,6 +132,9 @@ class HomeActivity : Activity(), TileCallbacks {
         }
         registerReceiver(packageReceiver, filter)
         receiverOn = true
+        providerWatcher.start()
+        hero.start()
+        rowsAdapter.resumeImages()
         reload()
     }
 
@@ -107,11 +147,17 @@ class HomeActivity : Activity(), TileCallbacks {
         }
         main.removeCallbacks(reloadRunnable)
         loadJob?.cancel()
+        // Nothing runs while another app is in front: no provider observer, timers or image loads.
+        providerWatcher.stop()
+        hero.stop()
+        glow.stop()
+        rowsAdapter.pauseImages()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         main.removeCallbacksAndMessages(null)
+        hero.destroy()
         scope.cancel()
     }
 
@@ -124,29 +170,71 @@ class HomeActivity : Activity(), TileCallbacks {
 
     // ---- Data ----
 
-    private fun reload() {
+    /** Everything Home shows, loaded together off the main thread. */
+    private class HomeData(
+        val apps: List<AppEntry>,
+        val data: StoreData,
+        val resume: List<ResumeItem>,
+        val channels: List<ChannelPrograms>,
+        val listingsAllowed: Boolean,
+    )
+
+    /**
+     * Reloads everything Home shows. [refreshApps] = false (a TV provider change) reuses the app list of the last load,
+     * when there is one: apps only change with a package broadcast, which reloads them.
+     */
+    private fun reload(refreshApps: Boolean = true) {
         loadJob?.cancel()
+        if (refreshApps) appsCache = null
+        val cached = appsCache
         loadJob = scope.launch {
-            val (apps, data) = withContext(Dispatchers.IO) {
-                val apps = runCatching { den.apps.load() }.getOrDefault(emptyList<AppEntry>())
-                val data = runCatching { den.store.load() }.getOrDefault(StoreData())
-                // PROBE (temporary, removed when D1 wires these rows): the readers log counts per package only.
-                runCatching { den.watchNext.load() }
-                runCatching { den.channels.channels().forEach { den.channels.programs(it.id) } }
-                apps to data
-            }
-            topBar.setName(data.greetingName)
-            rowsAdapter.submitList(RowBuilder.build(apps, data)) { onRowsCommitted() }
+            val home = withContext(Dispatchers.IO) { loadHome(cached) }
+            appsCache = home.apps
+            topBar.setName(home.data.greetingName)
+            appsByPkg = home.apps.associateBy { it.packageName }
+            rowsAdapter.apps = appsByPkg
+            val list = RowBuilder.build(home.apps, home.data, home.resume, home.channels)
+            rowsAdapter.submitList(PosterRules.withListingsPrompt(list, home.listingsAllowed)) { onRowsCommitted() }
         }
+    }
+
+    /**
+     * Apps, the store, Continue watching and the enabled app rows, with the provider queries in parallel. Programmes
+     * are read only for the channels the user enabled. The readers never throw; a failure gives an empty row.
+     */
+    private suspend fun loadHome(cachedApps: List<AppEntry>?): HomeData = coroutineScope {
+        val apps = async { cachedApps ?: runCatching { den.apps.load() }.getOrDefault(emptyList()) }
+        val data = runCatching { den.store.load() }.getOrDefault(StoreData())
+        val allowed = checkSelfPermission(READ_TV_LISTINGS) == PackageManager.PERMISSION_GRANTED
+        val resume = async {
+            if (allowed) runCatching { den.watchNext.load() }.getOrDefault(emptyList()) else emptyList<ResumeItem>()
+        }
+        val channels = if (allowed && data.enabledChannels.isNotEmpty()) {
+            runCatching { den.channels.channels() }.getOrDefault(emptyList())
+                .filter { it.id in data.enabledChannels }
+                .map { channel ->
+                    async {
+                        ChannelPrograms(channel, runCatching { den.channels.programs(channel.id) }.getOrDefault(emptyList()))
+                    }
+                }
+                .awaitAll()
+        } else {
+            emptyList()
+        }
+        HomeData(apps.await(), data, resume.await(), channels, allowed)
     }
 
     private fun onRowsCommitted() {
         if (!firstFocusDone) {
             firstFocusDone = true
+            // The hero appears with the first rows, in the same frame (no jump once they are on screen).
+            bindHero(animate = false)
             rows.post { goToTop() }
         } else {
             // Posted: runs after the layout that applies the change, once RecyclerView has recovered what it can.
             rows.post(ensureFocusRunnable)
+            rows.removeCallbacks(bindHeroRunnable)
+            rows.post(bindHeroRunnable)
         }
     }
 
@@ -161,6 +249,68 @@ class HomeActivity : Activity(), TileCallbacks {
     override fun onAllApps() {
         startActivity(Intent(this, AllAppsActivity::class.java))
     }
+
+    // ---- Posters (Continue watching, app rows) ----
+
+    override fun onPoster(row: HomeRow, poster: Poster) {
+        when (poster) {
+            is Poster.Resume -> OpenMedia.open(this, scope, poster.item.packageName, poster.item.intentUri)
+            is Poster.Program -> OpenMedia.open(this, scope, poster.item.packageName, poster.item.intentUri)
+            Poster.AllowListings -> Shortcuts.settingsPage(
+                this,
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+            )
+        }
+    }
+
+    override fun onPosterLongPress(row: HomeRow, poster: Poster, view: View) {
+        when (poster) {
+            is Poster.Resume -> HomeMenus(this) { reload() }.forResume(poster.item)
+            is Poster.Program -> (row as? ProgramsRow)?.let { HomeMenus(this) { reload() }.forProgram(it, poster.item) }
+            Poster.AllowListings -> Unit
+        }
+    }
+
+    override fun onPosterArt(holder: PosterAdapter.Holder) {
+        if (holder.itemView.isFocused) glow.follow(holder.glowKey, holder.art, holder.fallbackColor)
+    }
+
+    // ---- Hero and glow ----
+
+    private val bindHeroRunnable = Runnable { bindHero(animate = true) }
+
+    /** After the rows changed: the hero follows the Continue watching row (gone without one). */
+    private fun bindHero(animate: Boolean) {
+        val resume = (rowsAdapter.currentList.firstOrNull() as? ResumeRow)?.items.orEmpty()
+        val focused = (posterOf(tileOf(currentFocus)) as? Poster.Resume)?.item?.key
+        hero.bind(resume, focused, animate)
+        hero.setExpanded(HeroRules.expanded(heroFocus(currentFocus), hero.expanded), animate)
+    }
+
+    /** Focus moved: expand or collapse the hero, show the focused item in it, and tint the glow. */
+    private fun onHeroFocus(now: View?, hit: TileHit?) {
+        hero.setExpanded(HeroRules.expanded(heroFocus(now, hit), hero.expanded), animate = true)
+        if (hit == null) return // The bar or nowhere: hero and glow stay as they are.
+        val holder = hit.tiles.getChildViewHolder(hit.view) as? PosterAdapter.Holder
+        val poster = holder?.poster
+        if (poster is Poster.Resume) hero.focusOn(poster.item)
+        if (holder != null && poster != null) {
+            glow.follow(holder.glowKey, holder.art, holder.fallbackColor)
+        } else {
+            glow.clear() // An app tile: no picture to glow with.
+        }
+    }
+
+    private fun heroFocus(view: View?, hit: TileHit? = tileOf(view)): HeroRules.Focus = when {
+        hit != null ->
+            if (rowsAdapter.currentList.getOrNull(hit.row) is ResumeRow) HeroRules.Focus.RESUME_ROW
+            else HeroRules.Focus.OTHER_ROW
+        view != null && view in topBar.pills -> HeroRules.Focus.BAR
+        else -> HeroRules.Focus.NONE
+    }
+
+    private fun posterOf(hit: TileHit?): Poster? =
+        hit?.let { (it.tiles.getChildViewHolder(it.view) as? PosterAdapter.Holder)?.poster }
 
     // ---- Remote ----
 
@@ -294,6 +444,7 @@ class HomeActivity : Activity(), TileCallbacks {
 
     private fun onFocusMoved(now: View?) {
         val hit = tileOf(now)
+        onHeroFocus(now, hit)
         if (hit != null) {
             rowsAdapter.currentList.getOrNull(hit.row)?.let {
                 lastTile = TileRef(it.id, hit.column, hit.tiles.getChildItemId(hit.view))
@@ -384,5 +535,7 @@ class HomeActivity : Activity(), TileCallbacks {
     private companion object {
         const val RELOAD_DEBOUNCE_MS = 300L
         const val MAX_RETRIES = 3
+        /** Not in the public SDK constants; granted at install with pm grant. */
+        const val READ_TV_LISTINGS = "android.permission.READ_TV_LISTINGS"
     }
 }

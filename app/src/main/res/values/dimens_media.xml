@@ -1,0 +1,12 @@
+<resources>
+    <!-- Hero: the picture on the right (a little wider than 16:9, so it reaches towards the text) and the text column. -->
+    <dimen name="home_hero_image_w">460dp</dimen>
+    <dimen name="home_hero_text_w">470dp</dimen>
+    <dimen name="home_hero_pad_bottom">14dp</dimen>
+    <dimen name="home_hero_logo_h">22dp</dimen>
+    <dimen name="home_hero_chip_h">32dp</dimen>
+    <!-- Poster card: inner padding of the no-image card and its app logo. -->
+    <dimen name="home_poster_pad">10dp</dimen>
+    <dimen name="home_poster_logo_h">18dp</dimen>
+    <dimen name="home_logo_radius">3dp</dimen>
+</resources>

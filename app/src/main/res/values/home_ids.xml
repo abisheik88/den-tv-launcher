@@ -1,0 +1,4 @@
+<resources>
+    <!-- Tag on a logo ImageView: the package whose logo it should show, so a late result for another app is dropped. -->
+    <item name="home_tag_logo" type="id" />
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The hero's Resume chip: solid white, like a focused pill. Not focusable: OK on the card resumes. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/den_focus" />
+    <corners android:radius="@dimen/den_pill_radius" />
+</shape>
