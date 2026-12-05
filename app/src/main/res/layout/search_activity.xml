@@ -64,6 +64,7 @@
                 android:paddingStart="22dp"
                 android:paddingEnd="22dp"
                 android:singleLine="true"
+                android:paddingBottom="14dp"
                 android:text="@string/search_idle"
                 android:textColor="@color/den_text_tertiary" />
 
