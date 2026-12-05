@@ -29,6 +29,10 @@ object TextPrompt {
         root.findViewById<View>(R.id.promptOk).setOnClickListener { done() }
         dialog.setContentView(root)
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        dialog.window?.setLayout(
+            activity.resources.getDimensionPixelSize(R.dimen.den_panel_w),
+            WindowManager.LayoutParams.WRAP_CONTENT,
+        )
         dialog.show()
         input.requestFocus()
     }

@@ -228,11 +228,12 @@ class LauncherSettingsActivity : Activity() {
     }
 
     private fun confirmDelete(name: String) {
+        // Cancel first, so it has focus: a stray OK never deletes.
         SidePanel(this, getString(R.string.settings_delete_confirm, name))
+            .row(getString(R.string.settings_cancel), R.drawable.settings_ic_close) {}
             .row(getString(R.string.settings_delete_group), R.drawable.settings_ic_delete) {
                 edit { SettingsEdits.deleteGroup(it, name) }
             }
-            .row(getString(R.string.settings_cancel), R.drawable.settings_ic_close) {}
             .show()
     }
 

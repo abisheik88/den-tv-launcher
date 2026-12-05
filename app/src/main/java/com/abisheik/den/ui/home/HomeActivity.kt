@@ -85,7 +85,10 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     private class TileHit(val row: Int, val tiles: RecyclerView, val view: View, val column: Int)
 
     // D2: hold-OK menus and move mode.
-    private val menus by lazy { HomeMenus(this) { reload() } }
+    // A menu change can remove the focused tile (Hide, Remove from Your apps, ...): land on its neighbour instead
+    // of wherever Android drops focus.
+    private val menus by lazy { HomeMenus(this) { restoreOnCommit = lastTile; reload() } }
+    private var restoreOnCommit: TileRef? = null
     private val moveMode by lazy { MoveMode(scope, den.store) { reload() } }
     // D2 end
 
@@ -239,7 +242,9 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
             rows.post { goToTop() }
         } else {
             // Posted: runs after the layout that applies the change, once RecyclerView has recovered what it can.
-            rows.post(ensureFocusRunnable)
+            val restore = restoreOnCommit
+            restoreOnCommit = null
+            if (restore != null) rows.post { restoreNear(restore) } else rows.post(ensureFocusRunnable)
             rows.removeCallbacks(bindHeroRunnable)
             rows.post(bindHeroRunnable)
         }
@@ -446,6 +451,20 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         target.itemView.requestFocus()
     }
 
+    /** After a menu change: the same row and column, or the nearest tile left in that row. */
+    private fun restoreNear(ref: TileRef, attempt: Int = 0) {
+        val row = rowsAdapter.positionOf(ref.rowId)
+        // The row's own list diffs after the rows list commits: wait until the removed tile is really gone, or focus
+        // would land on it and Android would move it again when it goes.
+        val tiles = (rows.findViewHolderForAdapterPosition(row) as? RowsAdapter.RowHolder)?.tiles
+        if (row >= 0 && tiles?.findViewHolderForItemId(ref.itemId) != null && attempt < RESTORE_TRIES) {
+            rows.postDelayed({ restoreNear(ref, attempt + 1) }, RESTORE_WAIT_MS)
+            return
+        }
+        val count = if (row >= 0) rowsAdapter.tileCounts()[row] else 0
+        if (row >= 0 && count > 0) focusTile(row, ref.column.coerceAtMost(count - 1), ref.itemId, 0) else restoreLastTile()
+    }
+
     private fun restoreLastTile() {
         val counts = rowsAdapter.tileCounts()
         val ref = lastTile
@@ -550,6 +569,8 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     }
 
     private companion object {
+        const val RESTORE_TRIES = 8
+        const val RESTORE_WAIT_MS = 40L
         const val RELOAD_DEBOUNCE_MS = 300L
         const val MAX_RETRIES = 3
         /** Not in the public SDK constants; granted at install with pm grant. */
