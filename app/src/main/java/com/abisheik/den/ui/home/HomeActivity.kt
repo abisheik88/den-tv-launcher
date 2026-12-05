@@ -36,6 +36,9 @@ import com.abisheik.den.ui.apps.AllAppsActivity
 import com.abisheik.den.ui.menu.HomeMenus
 import com.abisheik.den.ui.posters.AppLogos
 import com.abisheik.den.ui.posters.Poster
+import com.abisheik.den.ui.tiles.TileAdapter
+import com.abisheik.den.ui.FocusAnim
+import android.widget.TextView
 import com.abisheik.den.ui.posters.PosterAdapter
 import com.abisheik.den.ui.posters.PosterCallbacks
 import com.abisheik.den.ui.posters.PosterRules
@@ -67,6 +70,7 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     private lateinit var rowsAdapter: RowsAdapter
     private lateinit var hero: Hero
     private lateinit var glow: HeroGlow
+    private lateinit var appTitle: TextView
     private lateinit var providerWatcher: TvProviderWatcher
     private var lastData: StoreData? = null
 
@@ -116,7 +120,7 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
 
         rows = findViewById(R.id.rows)
         val logos = AppLogos(den.art, scope) { appsByPkg[it] }
-        rowsAdapter = RowsAdapter(den.art, scope, this, logos, den.imageLoader, this)
+        rowsAdapter = RowsAdapter(den.art, den.artLarge, scope, this, logos, den.imageLoader, this)
         rows.layoutManager = RowsLayoutManager(this)
         rows.itemAnimator = null
         rows.setHasFixedSize(true)
@@ -127,6 +131,7 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         hero = Hero(heroContainer, rows.parent as View, den.imageLoader, logos)
         // The glow replaces the root's flat black (the window behind it is black too).
         glow = HeroGlow(heroContainer.parent as View, scope)
+        appTitle = findViewById(R.id.appTitle)
         // Provider changes matter only when Home shows something from the provider.
         providerWatcher = TvProviderWatcher(this) {
             val d = lastData
@@ -316,14 +321,45 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
         val focused = (posterOf(tileOf(currentFocus)) as? Poster.Resume)?.item?.key
         hero.bind(resume, focused, animate)
         hero.setExpanded(HeroRules.expanded(heroFocus(currentFocus), hero.expanded), animate)
+        // The big focused-app name stands in for the hero while there is none (Continue watching off).
+        appTitle.visibility = if (resume.isEmpty()) View.VISIBLE else View.GONE
+    }
+
+    /** Tints the glow from [pkg]'s banner. Right after Home opens the banner may still be drawing: try again shortly. */
+    private fun followAppGlow(pkg: String, attempt: Int) {
+        val art = (den.artLarge.cached(pkg) ?: den.art.cached(pkg))?.bitmap
+        glow.follow("app:$pkg", art, null)
+        if (art == null && attempt < GLOW_TRIES) {
+            rows.postDelayed({
+                val focusedApp = tileOf(currentFocus)?.let { (it.tiles.adapter as? TileAdapter)?.appAt(it.column) }
+                if (focusedApp?.packageName == pkg) followAppGlow(pkg, attempt + 1)
+            }, GLOW_WAIT_MS)
+        }
+    }
+
+    /** The big title: a quick fade to the new text, only when it changes. */
+    private fun setAppTitle(text: CharSequence) {
+        if (appTitle.text.toString() == text.toString()) return
+        appTitle.animate().cancel()
+        appTitle.text = text
+        appTitle.alpha = 0.25f
+        appTitle.animate().alpha(1f).setDuration(FocusAnim.duration(appTitle)).start()
     }
 
     /** Focus moved: expand or collapse the hero, show the focused item in it, and tint the glow. */
     private fun onHeroFocus(now: View?, hit: TileHit?) {
         hero.setExpanded(HeroRules.expanded(heroFocus(now, hit), hero.expanded), animate = true)
         if (hit == null) return // The bar or nowhere: hero and glow stay as they are.
+        // An app tile: its name as the title and its banner's colour as the glow, like the old launcher.
+        (hit.tiles.adapter as? TileAdapter)?.let { tiles ->
+            val app = tiles.appAt(hit.column)
+            setAppTitle(app?.label ?: getString(R.string.home_all_apps))
+            if (app == null) glow.clear() else followAppGlow(app.packageName, 0)
+            return
+        }
         val holder = hit.tiles.getChildViewHolder(hit.view) as? PosterAdapter.Holder
         val poster = holder?.poster
+        if (poster is Poster.Program) setAppTitle(poster.item.title)
         if (poster is Poster.Resume) hero.focusOn(poster.item)
         if (holder != null && poster != null) {
             glow.follow(holder.glowKey, holder.art, holder.fallbackColor)
@@ -579,6 +615,8 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     }
 
     private companion object {
+        const val GLOW_TRIES = 6
+        const val GLOW_WAIT_MS = 120L
         const val RESTORE_TRIES = 8
         const val RESTORE_WAIT_MS = 40L
         const val RELOAD_DEBOUNCE_MS = 300L

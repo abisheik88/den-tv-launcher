@@ -25,6 +25,14 @@ class DenApp : Application(), ImageLoaderFactory {
             resources.getDimensionPixelSize(R.dimen.den_app_tile_h),
         )
     }
+    /** Banners for the larger Your apps tiles, drawn at their own size so they stay sharp. */
+    val artLarge: TileArt by lazy {
+        TileArt(
+            this,
+            resources.getDimensionPixelSize(R.dimen.home_dock_tile_w),
+            resources.getDimensionPixelSize(R.dimen.home_dock_tile_h),
+        )
+    }
     val watchNext: WatchNextSource by lazy { TvProviderWatchNext(this) }
     val channels: ChannelSource by lazy { TvProviderChannels(this) }
 
@@ -38,6 +46,9 @@ class DenApp : Application(), ImageLoaderFactory {
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
-        ) art.trim()
+        ) {
+            art.trim()
+            artLarge.trim()
+        }
     }
 }

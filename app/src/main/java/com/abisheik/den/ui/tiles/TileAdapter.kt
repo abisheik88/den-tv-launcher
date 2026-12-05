@@ -60,6 +60,8 @@ class TileAdapter(
     private val art: TileArt,
     private val scope: CoroutineScope,
     private val callbacks: TileCallbacks,
+    /** The larger Your apps tile (its own view type, so the shared pool never mixes sizes). */
+    private val large: Boolean = false,
 ) : ListAdapter<Tile, TileAdapter.Holder>(Diff) {
     init {
         setHasStableIds(true)
@@ -67,10 +69,24 @@ class TileAdapter(
 
     override fun getItemId(position: Int): Long = ids.of(getItem(position).key)
 
-    override fun getItemViewType(position: Int): Int = VIEW_TYPE
+    override fun getItemViewType(position: Int): Int = if (large) VIEW_TYPE_LARGE else VIEW_TYPE
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
-        Holder(LayoutInflater.from(parent.context).inflate(R.layout.home_tile_app, parent, false))
+    /** The app at [position], or null for the All apps tile. */
+    fun appAt(position: Int): AppEntry? = (currentList.getOrNull(position) as? Tile.App)?.app
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val view = LayoutInflater.from(parent.context).inflate(R.layout.home_tile_app, parent, false)
+        if (viewType == VIEW_TYPE_LARGE) {
+            val res = parent.resources
+            val w = res.getDimensionPixelSize(R.dimen.home_dock_tile_w)
+            view.layoutParams = view.layoutParams.apply { width = w }
+            view.findViewById<View>(R.id.card).layoutParams.apply {
+                width = w
+                height = res.getDimensionPixelSize(R.dimen.home_dock_tile_h)
+            }
+        }
+        return Holder(view)
+    }
 
     override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
 
@@ -350,6 +366,7 @@ class TileAdapter(
 
     companion object {
         const val VIEW_TYPE = 1
+        const val VIEW_TYPE_LARGE = 3
 
         /** Move mode: the moving tile's scale, and its ring pulsing between opaque and [PULSE_LOW]. */
         private const val MOVE_SCALE = 1.10f
@@ -362,13 +379,17 @@ class TileAdapter(
         private val ids = StableIds()
         /** Enough held views for every row's visible tiles to swap through one pool. */
         const val POOL_SIZE = 32
+        const val LARGE_POOL_SIZE = 8
 
         /** Banner rendering is PackageManager work: two at a time is plenty and keeps IO threads free. */
         @OptIn(ExperimentalCoroutinesApi::class)
         private val artDispatcher = Dispatchers.IO.limitedParallelism(2)
 
         fun newPool(): RecyclerView.RecycledViewPool =
-            RecyclerView.RecycledViewPool().apply { setMaxRecycledViews(VIEW_TYPE, POOL_SIZE) }
+            RecyclerView.RecycledViewPool().apply {
+                setMaxRecycledViews(VIEW_TYPE, POOL_SIZE)
+                setMaxRecycledViews(VIEW_TYPE_LARGE, LARGE_POOL_SIZE)
+            }
     }
 }
 

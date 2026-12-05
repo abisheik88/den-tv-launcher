@@ -22,6 +22,7 @@ import com.abisheik.den.ui.posters.Poster
 import com.abisheik.den.ui.posters.PosterAdapter
 import com.abisheik.den.ui.posters.PosterCallbacks
 import com.abisheik.den.ui.posters.PosterRules
+import com.abisheik.den.home.RowBuilder
 import com.abisheik.den.ui.tiles.StableIds
 import com.abisheik.den.ui.tiles.Tile
 import com.abisheik.den.ui.tiles.TileAdapter
@@ -35,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
  */
 class RowsAdapter(
     private val art: TileArt,
+    private val artLarge: TileArt,
     private val scope: CoroutineScope,
     private val callbacks: TileCallbacks,
     private val logos: AppLogos,
@@ -65,14 +67,15 @@ class RowsAdapter(
     override fun getItemId(position: Int): Long = ids.of(getItem(position).id)
 
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
-        is AppsRow -> TYPE_APPS
+        is AppsRow -> if (getItem(position).id == RowBuilder.YOUR_APPS) TYPE_DOCK else TYPE_APPS
         is ResumeRow, is ProgramsRow -> TYPE_POSTERS
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RowHolder {
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
-            TYPE_APPS -> AppsHolder(inflater.inflate(R.layout.home_row, parent, false))
+            TYPE_APPS -> AppsHolder(inflater.inflate(R.layout.home_row, parent, false), large = false)
+            TYPE_DOCK -> AppsHolder(inflater.inflate(R.layout.home_row, parent, false), large = true)
             TYPE_POSTERS -> PostersHolder(inflater.inflate(R.layout.home_row_posters, parent, false))
             else -> EmptyHolder(View(parent.context).apply { layoutParams = RecyclerView.LayoutParams(0, 0) })
         }
@@ -120,10 +123,10 @@ class RowsAdapter(
         override fun bind(row: HomeRow) {}
     }
 
-    private inner class AppsHolder(view: View) : RowHolder(view) {
+    private inner class AppsHolder(view: View, large: Boolean) : RowHolder(view) {
         private val title: TextView = view.findViewById(R.id.rowTitle)
         private val list: RecyclerView = view.findViewById(R.id.tiles)
-        private val adapter = TileAdapter(art, scope, callbacks)
+        private val adapter = TileAdapter(if (large) artLarge else art, scope, callbacks, large)
         private var boundId: String? = null
 
         override val tiles: RecyclerView get() = list
@@ -131,7 +134,8 @@ class RowsAdapter(
         init {
             val res = view.resources
             val gap = res.getDimensionPixelSize(R.dimen.den_tile_gap)
-            list.layoutManager = TileRowLayoutManager(view.context, res.getDimensionPixelSize(R.dimen.den_app_tile_w) + gap)
+            val tileW = res.getDimensionPixelSize(if (large) R.dimen.home_dock_tile_w else R.dimen.den_app_tile_w)
+            list.layoutManager = TileRowLayoutManager(view.context, tileW + gap)
             list.setRecycledViewPool(pool)
             list.itemAnimator = null
             list.setHasFixedSize(true)
@@ -223,6 +227,7 @@ class RowsAdapter(
         const val TYPE_NONE = 0
         const val TYPE_APPS = 1
         const val TYPE_POSTERS = 2
+        const val TYPE_DOCK = 3
     }
 }
 

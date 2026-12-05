@@ -576,7 +576,10 @@ class HeroGlow(target: View, private val scope: CoroutineScope) {
     }
 
     private fun dominant(bitmap: Bitmap): Int = runCatching {
-        if (bitmap.isRecycled) 0 else Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).generate().dominantSwatch?.rgb ?: 0
+        // The most vivid colour first (YouTube's red, not its white background), else the most common.
+        if (bitmap.isRecycled) 0 else Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).generate().let { p ->
+            (p.vibrantSwatch ?: p.darkVibrantSwatch ?: p.lightVibrantSwatch ?: p.dominantSwatch)?.rgb ?: 0
+        }
     }.getOrDefault(0)
 
     /** The colour at the glow's centre: the hue at about 35 % alpha; no colour fades the glow away. */
@@ -601,11 +604,11 @@ class HeroGlow(target: View, private val scope: CoroutineScope) {
     }
 
     private companion object {
-        /** Behind the hero picture, towards the top right. */
-        const val CENTER_X = 0.74f
-        const val CENTER_Y = 0.38f
+        /** Behind the big title and Your apps, left of centre, like the old launcher's glow. */
+        const val CENTER_X = 0.3f
+        const val CENTER_Y = 0.42f
         const val RADIUS = 0.6f
-        const val ALPHA = 0x59 // ~35 %
+        const val ALPHA = 0x73 // ~45 %
         const val PALETTE_COLORS = 12
         const val CACHE_ENTRIES = 64
     }

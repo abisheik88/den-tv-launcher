@@ -6,4 +6,7 @@
     <dimen name="home_label_gap">8dp</dimen>
     <!-- Icon on a tile for an app without a banner (and on the All apps tile). -->
     <dimen name="home_tile_icon">32dp</dimen>
+    <!-- Your apps (the dock): larger 16:9 tiles, four across like the old launcher's dock. -->
+    <dimen name="home_dock_tile_w">200dp</dimen>
+    <dimen name="home_dock_tile_h">112dp</dimen>
 </resources>

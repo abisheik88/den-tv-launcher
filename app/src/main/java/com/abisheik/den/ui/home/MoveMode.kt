@@ -147,7 +147,7 @@ class MoveMode(
 
     /**
      * Lays the row out again from the slot it shows now, so the moving tile and its neighbour trade places on screen.
-     * Every tile has the same width and gap, so slot positions don't change with the order. Then, if the tile's new slot
+     * Every tile in a row has the same width and gap, so slot positions don't change with the order. Then, if the tile's new slot
      * is past an edge, scroll it in as RecyclerView does for a focus move.
      */
     private fun keepRowInPlace(list: RecyclerView, to: Int) {
@@ -156,7 +156,8 @@ class MoveMode(
         if (first == RecyclerView.NO_POSITION) return
         val firstView = lm.findViewByPosition(first) ?: return
         val res = list.resources
-        val tileW = res.getDimensionPixelSize(R.dimen.den_app_tile_w)
+        // The row's own tile width: Your apps has larger tiles than the other rows.
+        val tileW = firstView.width
         val gap = res.getDimensionPixelSize(R.dimen.den_tile_gap)
         val left = firstView.left + (to - first) * (tileW + gap)
         val decoratedLeft = left - if (to > 0) gap else 0
