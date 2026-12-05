@@ -163,11 +163,8 @@ class LauncherSettingsActivity : Activity() {
         return out
     }
 
-    /** "<app label> · <channel name>", or just the app label when the channel has no name. */
-    private fun channelTitle(c: ChannelInfo): String {
-        val app = label(c.packageName)
-        return if (c.name.isBlank()) app else getString(R.string.settings_channel_row, app, c.name.trim())
-    }
+    private fun channelTitle(c: ChannelInfo): String =
+        com.abisheik.den.home.ChannelTitle.of(label(c.packageName), c.name)
 
     // ---- Choosing ----
 
