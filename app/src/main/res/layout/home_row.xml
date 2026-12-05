@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:orientation="vertical"
+    android:paddingBottom="@dimen/den_row_gap">
+
+    <TextView
+        android:id="@+id/rowTitle"
+        style="@style/Den.Text.RowTitle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/den_edge"
+        android:layout_marginEnd="@dimen/den_edge"
+        android:layout_marginBottom="@dimen/home_row_title_gap"
+        android:singleLine="true" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/tiles"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingStart="@dimen/den_edge"
+        android:paddingEnd="@dimen/den_edge"
+        android:scrollbars="none" />
+</LinearLayout>

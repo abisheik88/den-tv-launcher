@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/den_bg"
+    android:orientation="vertical">
+
+    <!-- Top bar: greeting, clock and date on the left; the pills on the right, centred on the clock. -->
+    <RelativeLayout
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/den_edge"
+        android:layout_marginTop="@dimen/den_top"
+        android:layout_marginEnd="@dimen/den_edge"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <TextView
+            android:id="@+id/greeting"
+            style="@style/Den.Text.Overline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_alignParentTop="true"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/clock"
+            style="@style/Den.Text.Clock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/greeting"
+            android:layout_alignParentStart="true"
+            android:layout_marginTop="4dp"
+            android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/date"
+            style="@style/Den.Text.Overline"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/clock"
+            android:layout_alignParentStart="true"
+            android:layout_marginTop="6dp"
+            android:singleLine="true" />
+
+        <LinearLayout
+            android:id="@+id/pills"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignTop="@id/clock"
+            android:layout_alignBottom="@id/clock"
+            android:layout_alignParentEnd="true"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/pillSearch"
+                style="@style/Den.Pill.Icon"
+                android:contentDescription="@string/home_search"
+                android:drawableStart="@drawable/den_ic_search" />
+
+            <TextView
+                android:id="@+id/pillInputs"
+                style="@style/Den.Pill"
+                android:drawableStart="@drawable/den_ic_input"
+                android:text="@string/home_inputs" />
+
+            <TextView
+                android:id="@+id/pillWifi"
+                style="@style/Den.Pill"
+                android:drawableStart="@drawable/den_ic_wifi"
+                android:maxWidth="200dp"
+                android:text="@string/home_wifi" />
+
+            <TextView
+                android:id="@+id/pillBluetooth"
+                style="@style/Den.Pill"
+                android:drawableStart="@drawable/den_ic_bluetooth"
+                android:text="@string/home_bluetooth" />
+
+            <TextView
+                android:id="@+id/pillSettings"
+                style="@style/Den.Pill"
+                android:drawableStart="@drawable/den_ic_settings"
+                android:text="@string/home_settings" />
+        </LinearLayout>
+    </RelativeLayout>
+
+    <!-- The hero, filled by the hero task. -->
+    <FrameLayout
+        android:id="@+id/heroContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rows"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingTop="@dimen/home_rows_top"
+            android:paddingBottom="48dp"
+            android:scrollbars="none" />
+
+        <!-- Rows scrolled up fade out here, under the top bar. -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/home_rows_top"
+            android:background="@drawable/home_fade_top"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+</LinearLayout>
