@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Search: the query field on top, then the results in rows (Apps, Continue watching, From your apps). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/den_bg"
+    android:orientation="vertical">
+
+    <EditText
+        android:id="@+id/searchField"
+        style="@style/Den.Text.Display"
+        android:layout_width="match_parent"
+        android:layout_height="68dp"
+        android:layout_marginStart="@dimen/den_edge"
+        android:layout_marginTop="@dimen/den_top"
+        android:layout_marginEnd="@dimen/den_edge"
+        android:background="@drawable/search_field_bg"
+        android:drawableStart="@drawable/den_ic_search"
+        android:drawablePadding="16dp"
+        android:drawableTint="@color/den_text_secondary"
+        android:fontFamily="sans-serif"
+        android:gravity="center_vertical"
+        android:hint="@string/search_hint"
+        android:imeOptions="actionSearch|flagNoExtractUi|flagNoFullscreen"
+        android:importantForAutofill="no"
+        android:inputType="text|textNoSuggestions"
+        android:maxLength="80"
+        android:nextFocusLeft="@id/searchField"
+        android:nextFocusRight="@id/searchField"
+        android:nextFocusUp="@id/searchField"
+        android:paddingStart="22dp"
+        android:paddingEnd="22dp"
+        android:singleLine="true"
+        android:textColorHint="@color/den_text_tertiary"
+        android:textCursorDrawable="@drawable/search_cursor" />
+
+    <com.abisheik.den.ui.search.SearchScrollView
+        android:id="@+id/searchResults"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingTop="18dp"
+        android:paddingBottom="48dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/searchSections"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/searchStatus"
+                style="@style/Den.Text.Body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/den_edge"
+                android:layout_marginEnd="@dimen/den_edge"
+                android:ellipsize="end"
+                android:paddingStart="22dp"
+                android:paddingEnd="22dp"
+                android:singleLine="true"
+                android:text="@string/search_idle"
+                android:textColor="@color/den_text_tertiary" />
+
+            <include
+                android:id="@+id/searchApps"
+                layout="@layout/search_section" />
+
+            <include
+                android:id="@+id/searchContinue"
+                layout="@layout/search_section" />
+
+            <include
+                android:id="@+id/searchPrograms"
+                layout="@layout/search_section" />
+        </LinearLayout>
+    </com.abisheik.den.ui.search.SearchScrollView>
+</LinearLayout>
