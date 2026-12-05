@@ -1,0 +1,40 @@
+package com.abisheik.den.system
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import android.widget.Toast
+import com.abisheik.den.R
+
+/** The TV's own settings pages the top bar opens. */
+object Shortcuts {
+    /** Google TV's "Remotes and accessories" page, as its Settings opens it (verified on the BRAVIA BF1). */
+    const val ACCESSORIES_SLICE = "content://com.android.tv.settings.accessories.sliceprovider/general"
+
+    fun wifi(context: Context) = start(context, Intent(Settings.ACTION_WIFI_SETTINGS))
+
+    fun settings(context: Context) = start(context, Intent(Settings.ACTION_SETTINGS))
+
+    /** Android's Bluetooth settings; Google TV has no screen for that action, so its accessories page instead. */
+    fun bluetooth(context: Context) {
+        if (!tryStart(context, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))) {
+            start(context, Intent("android.settings.SLICE_SETTINGS").putExtra("slice_uri", ACCESSORIES_SLICE))
+        }
+    }
+
+    /** True when an activity took the intent. */
+    fun tryStart(context: Context, intent: Intent): Boolean = try {
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    } catch (e: SecurityException) {
+        false
+    }
+
+    /** Starts the intent, or says it isn't available. */
+    fun start(context: Context, intent: Intent) {
+        if (!tryStart(context, intent)) Toast.makeText(context, R.string.not_available, Toast.LENGTH_SHORT).show()
+    }
+}

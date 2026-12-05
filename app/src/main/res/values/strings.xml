@@ -1,0 +1,5 @@
+<resources>
+    <!-- Shared strings only. Each area keeps its own strings_<area>.xml so parallel work never collides. -->
+    <string name="app_name">Den</string>
+    <string name="not_available">Not available on this TV</string>
+</resources>

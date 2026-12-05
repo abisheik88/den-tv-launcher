@@ -1,0 +1,10 @@
+<!-- Foreground for tiles and posters: a white ring when the tile (or its parent, via duplicateParentState) is focused. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <stroke android:width="@dimen/den_focus_stroke" android:color="@color/den_focus" />
+            <corners android:radius="@dimen/den_radius" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

@@ -1,0 +1,16 @@
+<resources>
+    <!-- Den palette. Black base (no overdraw from a wallpaper), white text in three strengths, frosted surfaces. -->
+    <color name="den_bg">#000000</color>
+    <color name="den_surface">#161618</color>
+    <color name="den_surface_raised">#222225</color>
+    <color name="den_panel">#F2161618</color>
+    <color name="den_pill">#24FFFFFF</color>
+    <color name="den_text">#FFFFFF</color>
+    <color name="den_text_secondary">#B3FFFFFF</color>
+    <color name="den_text_tertiary">#73FFFFFF</color>
+    <color name="den_focus">#FFFFFF</color>
+    <color name="den_on_focus">#000000</color>
+    <color name="den_progress">#FFFFFF</color>
+    <color name="den_progress_track">#4DFFFFFF</color>
+    <color name="den_scrim">#CC000000</color>
+</resources>

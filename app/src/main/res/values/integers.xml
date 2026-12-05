@@ -1,0 +1,6 @@
+<resources>
+    <!-- Motion, in ms. Keep focus feedback fast; larger moves a little slower. -->
+    <integer name="den_motion_focus">150</integer>
+    <integer name="den_motion_move">220</integer>
+    <integer name="den_motion_fade">300</integer>
+</resources>

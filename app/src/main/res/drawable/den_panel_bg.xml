@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/den_panel" />
+    <corners android:radius="@dimen/den_radius_panel" />
+</shape>

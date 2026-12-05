@@ -1,0 +1,18 @@
+<resources>
+    <style name="Theme.Den" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/den_bg</item>
+        <item name="android:colorBackground">@color/den_bg</item>
+        <item name="android:colorAccent">@color/den_focus</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowContentTransitions">false</item>
+    </style>
+    <!-- Floating side panel over a dimmed Home. -->
+    <style name="Theme.Den.Panel" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:backgroundDimAmount">0.55</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+</resources>

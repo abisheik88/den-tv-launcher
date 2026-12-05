@@ -1,0 +1,103 @@
+<resources>
+    <style name="Den" />
+
+    <!-- Type scale. sans-serif = Roboto (Google Sans where the firmware maps it). -->
+    <style name="Den.Text">
+        <item name="android:textColor">@color/den_text</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+    <style name="Den.Text.Clock">
+        <item name="android:textSize">52sp</item>
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+    <style name="Den.Text.Overline">
+        <item name="android:textSize">12sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.18</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:textColor">@color/den_text_secondary</item>
+    </style>
+    <style name="Den.Text.Display">
+        <item name="android:textSize">34sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+    <style name="Den.Text.Title">
+        <item name="android:textSize">20sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+    <style name="Den.Text.RowTitle">
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/den_text_secondary</item>
+    </style>
+    <style name="Den.Text.Body">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/den_text_secondary</item>
+    </style>
+    <style name="Den.Text.Caption">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/den_text_secondary</item>
+    </style>
+
+    <!-- Top bar pill: frosted at rest, solid white with black content when focused. -->
+    <style name="Den.Pill">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">@dimen/den_pill_h</item>
+        <item name="android:layout_marginStart">@dimen/den_pill_gap</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/den_pill_bg</item>
+        <item name="android:textColor">@color/den_pill_content</item>
+        <item name="android:drawableTint">@color/den_pill_content</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+    <!-- Round icon-only pill (Search). Give it a contentDescription. -->
+    <style name="Den.Pill.Icon">
+        <item name="android:layout_width">@dimen/den_pill_h</item>
+        <item name="android:paddingStart">9dp</item>
+        <item name="android:paddingEnd">9dp</item>
+        <item name="android:drawablePadding">0dp</item>
+    </style>
+
+    <!-- Side panel and its rows (Inputs, Quick panel, hold-OK menus, settings lists). -->
+    <style name="Den.Panel">
+        <item name="android:layout_width">@dimen/den_panel_w</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:padding">18dp</item>
+        <item name="android:background">@drawable/den_panel_bg</item>
+    </style>
+    <style name="Den.PanelTitle" parent="Den.Text.Title">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+    <style name="Den.PanelRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">@dimen/den_panel_row_h</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textColor">@color/den_panel_row_content</item>
+        <item name="android:drawableTint">@color/den_panel_row_content</item>
+        <item name="android:drawablePadding">14dp</item>
+        <item name="android:background">@drawable/den_panel_row_bg</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+</resources>

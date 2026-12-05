@@ -1,0 +1,31 @@
+<resources>
+    <!-- Layout grid for the 960x540 dp TV canvas (1920x1080 px at density 320). -->
+    <dimen name="den_edge">48dp</dimen>              <!-- left/right screen margin, title-safe -->
+    <dimen name="den_top">28dp</dimen>
+    <dimen name="den_row_gap">22dp</dimen>           <!-- space between rows -->
+    <dimen name="den_tile_gap">14dp</dimen>          <!-- space between tiles in a row -->
+    <dimen name="den_radius">10dp</dimen>
+    <dimen name="den_radius_panel">18dp</dimen>
+    <dimen name="den_focus_stroke">3dp</dimen>
+
+    <!-- App tile: 16:9 banner. -->
+    <dimen name="den_app_tile_w">132dp</dimen>
+    <dimen name="den_app_tile_h">74dp</dimen>
+    <!-- Poster card (Continue watching, app rows): 16:9. -->
+    <dimen name="den_poster_w">184dp</dimen>
+    <dimen name="den_poster_h">104dp</dimen>
+    <dimen name="den_progress_h">3dp</dimen>
+
+    <!-- Hero: expanded and collapsed heights. -->
+    <dimen name="den_hero_h">232dp</dimen>
+    <dimen name="den_hero_band_h">56dp</dimen>
+
+    <!-- Top bar pills. -->
+    <dimen name="den_pill_h">40dp</dimen>
+    <dimen name="den_pill_radius">20dp</dimen>
+    <dimen name="den_pill_gap">10dp</dimen>
+
+    <!-- Side panels (Inputs, Quick panel, menus). -->
+    <dimen name="den_panel_w">380dp</dimen>
+    <dimen name="den_panel_row_h">48dp</dimen>
+</resources>
