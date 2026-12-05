@@ -130,6 +130,9 @@ class HomeActivity : Activity(), TileCallbacks {
             val (apps, data) = withContext(Dispatchers.IO) {
                 val apps = runCatching { den.apps.load() }.getOrDefault(emptyList<AppEntry>())
                 val data = runCatching { den.store.load() }.getOrDefault(StoreData())
+                // PROBE (temporary, removed when D1 wires these rows): the readers log counts per package only.
+                runCatching { den.watchNext.load() }
+                runCatching { den.channels.channels().forEach { den.channels.programs(it.id) } }
                 apps to data
             }
             topBar.setName(data.greetingName)

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Den.Panel">
+    <TextView
+        android:id="@+id/promptTitle"
+        style="@style/Den.PanelTitle" />
+    <EditText
+        android:id="@+id/promptInput"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:background="@drawable/den_card_bg"
+        android:imeOptions="actionDone"
+        android:importantForAutofill="no"
+        android:inputType="textCapWords"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:singleLine="true"
+        android:textColor="@color/den_text"
+        android:textSize="16sp" />
+    <TextView
+        android:id="@+id/promptOk"
+        style="@style/Den.PanelRow"
+        android:layout_marginTop="10dp"
+        android:text="@string/den_done" />
+</LinearLayout>
