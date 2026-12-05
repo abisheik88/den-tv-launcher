@@ -240,8 +240,9 @@ class Hero(
         full.animate().cancel()
         band.animate().cancel()
         val fullTo = if (expanded) 1f else 0f
-        val bandTo = 1f - fullTo
-        if (expanded) full.visibility = View.VISIBLE else band.visibility = View.VISIBLE
+        // The collapsed band shows no title: while focus is on the app rows, a show's name up there only confuses.
+        val bandTo = 0f
+        if (expanded) full.visibility = View.VISIBLE
         if (!animate) {
             full.alpha = fullTo
             band.alpha = bandTo
@@ -255,7 +256,7 @@ class Hero(
 
     private fun settleVisibility() {
         full.visibility = if (expanded) View.VISIBLE else View.INVISIBLE
-        band.visibility = if (expanded) View.INVISIBLE else View.VISIBLE
+        band.visibility = View.INVISIBLE
     }
 
     private fun show(item: ResumeItem, fade: Boolean) {
