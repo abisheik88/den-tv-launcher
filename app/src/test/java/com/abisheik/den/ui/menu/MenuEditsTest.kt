@@ -166,7 +166,8 @@ class MenuEditsTest {
         val apps = listOf("yt", "prime", "nuvio", "vlc", "music").map(::app)
         val row = RowBuilder.build(apps, data).first { it.id == RowBuilder.YOUR_APPS } as AppsRow
         val pkgs = row.apps.map { it.packageName }
-        assertEquals(listOf("yt", "prime", "nuvio", "vlc", "music"), pkgs)
+        // Recents are no longer added to Your apps: the row is the dock + pins, all of it movable.
+        assertEquals(listOf("yt", "prime", "nuvio", "vlc"), pkgs)
         assertEquals(4, MenuEdits.movableCount(row.id, pkgs, data))
     }
 
@@ -198,7 +199,7 @@ class MenuEditsTest {
         val apps = listOf("yt", "prime", "nuvio", "vlc", "music").map(::app)
         val next = MenuEdits.applyMove(data, RowBuilder.YOUR_APPS, listOf("prime", "yt", "vlc", "nuvio"))
         val row = RowBuilder.build(apps, next).first { it.id == RowBuilder.YOUR_APPS } as AppsRow
-        assertEquals(listOf("prime", "yt", "vlc", "nuvio", "music"), row.apps.map { it.packageName })
+        assertEquals(listOf("prime", "yt", "vlc", "nuvio"), row.apps.map { it.packageName })
     }
 
     @Test fun moveInAGroupSavesItsPackagesKeepingMissingMembers() {
