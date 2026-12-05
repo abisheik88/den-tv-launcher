@@ -21,7 +21,7 @@ class WeatherClient(context: Context) {
         if (at <= 0L || !prefs.contains(KEY_TEMP)) {
             null
         } else {
-            Weather(prefs.getFloat(KEY_TEMP, 0f).toDouble(), prefs.getInt(KEY_CODE, -1), at)
+            Weather(prefs.getFloat(KEY_TEMP, 0f).toDouble(), prefs.getInt(KEY_CODE, -1), at, prefs.getBoolean(KEY_DAY, true))
         }
     }
 
@@ -32,6 +32,7 @@ class WeatherClient(context: Context) {
         prefs.edit()
             .putFloat(KEY_TEMP, weather.temperatureC.toFloat())
             .putInt(KEY_CODE, weather.code)
+            .putBoolean(KEY_DAY, weather.isDay)
             .putLong(KEY_AT, weather.fetchedAt)
             .apply()
         weather
@@ -64,10 +65,11 @@ class WeatherClient(context: Context) {
 
     companion object {
         const val URL_CHENNAI = "https://api.open-meteo.com/v1/forecast?latitude=13.08&longitude=80.27" +
-            "&current=temperature_2m,weather_code&timezone=auto"
+            "&current=temperature_2m,weather_code,is_day&timezone=auto"
         private const val TIMEOUT_MS = 10_000
         private const val MAX_BYTES = 64 * 1024
         private const val PREFS = "dream_weather"
+        private const val KEY_DAY = "is_day"
         private const val KEY_TEMP = "temp_c"
         private const val KEY_CODE = "code"
         private const val KEY_AT = "fetched_at"

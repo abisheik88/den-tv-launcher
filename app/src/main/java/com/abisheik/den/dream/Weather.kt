@@ -6,10 +6,10 @@ import org.json.JSONException
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-/** One weather reading. [code] is the WMO weather code, or -1 when the response had none. */
-data class Weather(val temperatureC: Double, val code: Int, val fetchedAt: Long)
+/** One weather reading. [code] is the WMO weather code, or -1 when the response had none. [isDay]: daylight at the place. */
+data class Weather(val temperatureC: Double, val code: Int, val fetchedAt: Long, val isDay: Boolean = true)
 
-/** Parses Open-Meteo's `current=temperature_2m,weather_code` response. Pure. */
+/** Parses Open-Meteo's `current=temperature_2m,weather_code,is_day` response. Pure. */
 object WeatherParser {
     fun parse(json: String, fetchedAt: Long): Weather? = try {
         val current = JSONObject(json).optJSONObject("current")
@@ -18,7 +18,9 @@ object WeatherParser {
             null
         } else {
             val code = if (current.has("weather_code")) current.optInt("weather_code", -1) else -1
-            Weather(temp, code, fetchedAt)
+            // No is_day in the response (older cache, other servers): assume daytime, as before.
+            val isDay = !current.has("is_day") || current.optInt("is_day", 1) != 0
+            Weather(temp, code, fetchedAt, isDay)
         }
     } catch (e: JSONException) {
         null
@@ -34,6 +36,8 @@ enum class WeatherIcon(@DrawableRes val drawable: Int) {
     RAIN(R.drawable.dream_ic_rain),
     THUNDERSTORM(R.drawable.dream_ic_thunderstorm),
     SNOW(R.drawable.dream_ic_snow),
+    CLEAR_NIGHT(R.drawable.dream_ic_clear_night),
+    PARTLY_CLOUDY_NIGHT(R.drawable.dream_ic_partly_cloudy_night),
 }
 
 data class WeatherKind(val summary: String, val icon: WeatherIcon)
@@ -43,6 +47,15 @@ data class WeatherKind(val summary: String, val icon: WeatherIcon)
  * 51–57, 61–67, 71–77, 80–86, 95–99); the rest of the WMO table is mapped too, coarsely.
  */
 object WeatherCodes {
+    /** As [of], with the moon instead of the sun at night. */
+    fun of(code: Int, isDay: Boolean): WeatherKind? = of(code)?.let { kind ->
+        if (isDay) kind else when (kind.icon) {
+            WeatherIcon.SUNNY -> kind.copy(icon = WeatherIcon.CLEAR_NIGHT)
+            WeatherIcon.PARTLY_CLOUDY -> kind.copy(icon = WeatherIcon.PARTLY_CLOUDY_NIGHT)
+            else -> kind
+        }
+    }
+
     fun of(code: Int): WeatherKind? = when (code) {
         0 -> WeatherKind("Clear", WeatherIcon.SUNNY)
         1 -> WeatherKind("Mainly clear", WeatherIcon.SUNNY)

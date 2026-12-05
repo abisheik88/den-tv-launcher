@@ -123,4 +123,19 @@ class WeatherRulesTest {
         assertEquals("0°", WeatherRules.temperature(-0.4))
         assertEquals("-3°", WeatherRules.temperature(-2.6))
     }
+
+    @Test fun nightIsReadFromIsDay() {
+        val night = WeatherParser.parse("""{"current":{"temperature_2m":27.4,"weather_code":0,"is_day":0}}""", 1L)
+        org.junit.Assert.assertEquals(false, night?.isDay)
+        val noFlag = WeatherParser.parse("""{"current":{"temperature_2m":27.4,"weather_code":0}}""", 1L)
+        org.junit.Assert.assertEquals(true, noFlag?.isDay)
+    }
+
+    @Test fun moonAtNightForClearAndPartlyCloudy() {
+        org.junit.Assert.assertEquals(WeatherIcon.CLEAR_NIGHT, WeatherCodes.of(0, isDay = false)?.icon)
+        org.junit.Assert.assertEquals(WeatherIcon.CLEAR_NIGHT, WeatherCodes.of(1, isDay = false)?.icon)
+        org.junit.Assert.assertEquals(WeatherIcon.PARTLY_CLOUDY_NIGHT, WeatherCodes.of(2, isDay = false)?.icon)
+        org.junit.Assert.assertEquals(WeatherIcon.CLOUD, WeatherCodes.of(3, isDay = false)?.icon)
+        org.junit.Assert.assertEquals(WeatherIcon.SUNNY, WeatherCodes.of(0, isDay = true)?.icon)
+    }
 }

@@ -318,7 +318,7 @@ class DenDream : DreamService() {
         weatherScrim.visibility = visibility
         if (w == null) return
 
-        val kind = WeatherCodes.of(w.code)
+        val kind = WeatherCodes.of(w.code, w.isDay)
         val place = getString(R.string.dream_place)
         temp.text = WeatherRules.temperature(w.temperatureC)
         if (kind != null) {
