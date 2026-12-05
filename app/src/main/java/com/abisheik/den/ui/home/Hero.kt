@@ -576,9 +576,13 @@ class HeroGlow(target: View, private val scope: CoroutineScope) {
     }
 
     private fun dominant(bitmap: Bitmap): Int = runCatching {
-        // The most vivid colour first (YouTube's red, not its white background), else the most common.
         if (bitmap.isRecycled) 0 else Palette.from(bitmap).maximumColorCount(PALETTE_COLORS).generate().let { p ->
-            (p.vibrantSwatch ?: p.darkVibrantSwatch ?: p.lightVibrantSwatch ?: p.dominantSwatch)?.rgb ?: 0
+            // The picture's main colour when it is a real colour (Crunchyroll's orange, Prime Video's blue); when the
+            // main colour is white, grey or black (YouTube's white banner), its most vivid accent instead (red).
+            val main = p.dominantSwatch
+            val pick = if (main != null && GlowColor.colourful(main.hsl)) main
+                else p.vibrantSwatch ?: p.darkVibrantSwatch ?: p.lightVibrantSwatch ?: main
+            pick?.let { GlowColor.even(it.hsl) } ?: 0
         }
     }.getOrDefault(0)
 
@@ -611,5 +615,19 @@ class HeroGlow(target: View, private val scope: CoroutineScope) {
         const val ALPHA = 0x73 // ~45 %
         const val PALETTE_COLORS = 12
         const val CACHE_ENTRIES = 64
+    }
+}
+
+/** Pure colour rules for the glow (HSL as Palette gives it: hue 0..360, saturation and lightness 0..1). */
+object GlowColor {
+    /** A real colour: saturated enough and neither near-white nor near-black. */
+    fun colourful(hsl: FloatArray): Boolean = hsl[1] >= 0.35f && hsl[2] in 0.12f..0.88f
+
+    /** The same hue at an even, clearly visible saturation and lightness, so every app's glow is as strong as the
+     *  next (a dark navy banner would otherwise glow far fainter than YouTube's red). Grey stays grey. */
+    fun even(hsl: FloatArray): Int {
+        val s = if (hsl[1] < 0.12f) hsl[1] else hsl[1].coerceIn(0.6f, 0.9f)
+        val l = hsl[2].coerceIn(0.42f, 0.55f)
+        return androidx.core.graphics.ColorUtils.HSLToColor(floatArrayOf(hsl[0], s, l))
     }
 }
