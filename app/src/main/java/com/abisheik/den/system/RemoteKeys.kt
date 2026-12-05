@@ -4,8 +4,11 @@ import android.view.KeyEvent
 
 /** Remote buttons Den answers itself. */
 object RemoteKeys {
-    /** The Sony remote's gear button: scancode 479 (HID 0x0c0586, no Android key code on this TV), or the standard
-     *  Settings key on remotes that have one. */
+    /**
+     * The standard Settings key, or scancode 479. On this BRAVIA the remote's gear button never reaches apps: it arrives
+     * as KEYCODE_NOTIFICATION (83), which the system's global-key policy sends only to Google TV's home (launcherx,
+     * disabled). Kept for remotes and firmware that do deliver a Settings key.
+     */
     const val GEAR_SCANCODE = 479
 
     fun isSettingsKey(keyCode: Int, scanCode: Int): Boolean =

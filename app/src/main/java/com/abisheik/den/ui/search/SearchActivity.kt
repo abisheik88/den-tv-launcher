@@ -333,7 +333,8 @@ class SearchActivity : Activity(), TileCallbacks {
     private fun nuvioMedia(item: CatalogItem): SearchMedia {
         val open = Intent()
             .setComponent(ComponentName(NUVIO, "$NUVIO.MainActivity"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            // Nuvio's main screen is singleTop and ignores a new title while it is open: start it fresh each time.
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             .putExtra("contentId", item.id)
             .putExtra("contentType", item.type)
             .putExtra("name", item.name)
