@@ -84,6 +84,11 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
 
     private class TileHit(val row: Int, val tiles: RecyclerView, val view: View, val column: Int)
 
+    // D2: hold-OK menus and move mode.
+    private val menus by lazy { HomeMenus(this) { reload() } }
+    private val moveMode by lazy { MoveMode(scope, den.store) { reload() } }
+    // D2 end
+
     private val reloadRunnable = Runnable { reload() }
     private val ensureFocusRunnable = Runnable { ensureFocus() }
 
@@ -140,6 +145,7 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
 
     override fun onStop() {
         super.onStop()
+        moveMode.finish(notify = false) // D2: leaving Home drops a moving tile and saves; onStart reloads.
         topBar.stop()
         if (receiverOn) {
             runCatching { unregisterReceiver(packageReceiver) }
@@ -165,6 +171,7 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        moveMode.finish() // D2: Home drops a moving tile and saves the order, then goes to the top.
         if (firstFocusDone) goToTop()
     }
 
@@ -243,7 +250,16 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     override fun onApp(app: AppEntry) = OpenApp.open(this, scope, app)
 
     override fun onAppLongPress(app: AppEntry, view: View) {
-        // The hold-OK menu comes with the menus task.
+        // D2: the hold-OK menu for the tile's row; its Move starts move mode on that tile.
+        if (moveMode.active) return
+        val rowId = tileOf(view)?.let { rowsAdapter.currentList.getOrNull(it.row)?.id } ?: return
+        menus.forApp(app, rowId) {
+            // Found again by row id: a refresh while the menu was open may have rebound the row.
+            val row = rowsAdapter.positionOf(rowId)
+            val tiles = (rows.findViewHolderForAdapterPosition(row) as? RowsAdapter.RowHolder)?.tiles
+            if (tiles != null) moveMode.start(tiles, rowId, app.packageName)
+        }
+        // D2 end
     }
 
     override fun onAllApps() {
@@ -265,8 +281,8 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
 
     override fun onPosterLongPress(row: HomeRow, poster: Poster, view: View) {
         when (poster) {
-            is Poster.Resume -> HomeMenus(this) { reload() }.forResume(poster.item)
-            is Poster.Program -> (row as? ProgramsRow)?.let { HomeMenus(this) { reload() }.forProgram(it, poster.item) }
+            is Poster.Resume -> menus.forResume(poster.item)
+            is Poster.Program -> (row as? ProgramsRow)?.let { menus.forProgram(it, poster.item) }
             Poster.AllowListings -> Unit
         }
     }
@@ -315,6 +331,7 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
     // ---- Remote ----
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (moveMode.onKey(event)) return true // D2: a moving tile owns Left/Right/Up/Down/OK/Back.
         when (event.keyCode) {
             KeyEvent.KEYCODE_BACK -> {
                 // Home never closes: Back goes to the first tile of the first row.

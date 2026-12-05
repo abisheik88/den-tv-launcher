@@ -1,0 +1,6 @@
+<resources>
+    <!-- Move mode: how far the moving tile lifts, and the arrows on its sides. -->
+    <dimen name="menu_move_lift">4dp</dimen>
+    <dimen name="menu_move_arrow">22dp</dimen>
+    <dimen name="menu_move_arrow_inset">6dp</dimen>
+</resources>

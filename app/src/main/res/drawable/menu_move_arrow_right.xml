@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Move mode arrow: a white chevron (Material "chevron_right", Apache 2.0) on a dark disc, readable on any banner. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="22dp" android:height="22dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="@color/den_scrim" android:pathData="M12,0a12,12 0,1 1,0 24a12,12 0,1 1,0 -24z" />
+    <group android:pivotX="12" android:pivotY="12" android:scaleX="0.75" android:scaleY="0.75" android:translateX="-0.4">
+        <path android:fillColor="@color/den_text" android:pathData="M10,6L8.59,7.41 13.17,12l-4.58,4.58L10,18l6,-6z" />
+    </group>
+</vector>
