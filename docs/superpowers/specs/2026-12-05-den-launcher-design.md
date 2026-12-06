@@ -73,7 +73,7 @@ and ordering logic can be unit-tested on the JVM without Android.
 
 Top to bottom:
 
-1. **Top bar.** Greeting ("Good morning, Abisheik", name from the store) above the time; date below the
+1. **Top bar.** Greeting ("Good morning, <name>", name from the store) above the time; date below the
    time. On the right: [Search icon] [Inputs] [Wi-Fi: network name] [Bluetooth] [Settings].
 2. **Hero** (~45 % of the height). Shows the focused Continue watching item: its large image with the
    left side darkened so the text stays readable, the title, the episode line or "12 min left", the

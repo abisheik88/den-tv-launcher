@@ -36,7 +36,7 @@ import kotlin.random.Random
 
 /**
  * Den's screensaver: the user's pictures in a slow shuffled slideshow (1.5 s crossfade, 1.0→1.06 zoom), with
- * the date and time bottom-left and Chennai's weather top-right. Both overlays mirror to the other side with
+ * the date and time bottom-left and the configured city's weather top-right. Both overlays mirror to the other side with
  * every picture, against burn-in.
  *
  * Memory: at most two decoded pictures (RGB_565, screen size) exist at once: the one showing and the next.
@@ -319,7 +319,7 @@ class DenDream : DreamService() {
         if (w == null) return
 
         val kind = WeatherCodes.of(w.code, w.isDay)
-        val place = getString(R.string.dream_place)
+        val place = getString(R.string.den_weather_city)
         temp.text = WeatherRules.temperature(w.temperatureC)
         if (kind != null) {
             weatherIcon.setImageResource(kind.icon.drawable)

@@ -12,7 +12,7 @@ class SmallRulesTest {
     }
 
     @Test fun greetingLineWithName() {
-        assertEquals("Good morning, Abisheik", Greeting.line(9, " Abisheik "))
+        assertEquals("Good morning, Alex", Greeting.line(9, " Alex "))
         assertEquals("Good morning", Greeting.line(9, "  "))
     }
 

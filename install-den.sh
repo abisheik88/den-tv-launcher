@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build Den and make it the TV's Home.
 #
-#   ./install-den.sh [tv-ip]            default IP: 10.210.23.92
+#   ./install-den.sh <tv-ip>            or: TV_HOST=<tv-ip> ./install-den.sh
 #
 # Steps: unit tests + release build, install, grant permissions (TV listings for Continue watching; location only
 # so Android shows the Wi-Fi name), compile ahead of time, make Den the Home, press Home and check Den is really
@@ -9,7 +9,8 @@
 # Nothing is disabled or uninstalled. The old launcher stays installed as the fallback. Switch back any time:
 #   adb -s <tv-ip>:5555 shell cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity
 set -euo pipefail
-IP="${1:-10.210.23.92}"
+IP="${1:-${TV_HOST:-}}"
+[ -n "$IP" ] || { echo "Usage: ./install-den.sh <tv-ip>   (or set TV_HOST)" >&2; exit 1; }
 DEV="$IP:5555"
 PKG=com.abisheik.den
 DEN_HOME="$PKG/.ui.home.HomeActivity"

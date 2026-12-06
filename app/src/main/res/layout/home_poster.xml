@@ -84,8 +84,9 @@ Continue watching cards, and the title below, shown only on focus. Widths are se
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/home_label_gap"
-        android:alpha="0"
         android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
         android:singleLine="true"
-        android:textColor="@color/den_text" />
+        android:textColor="@color/den_text_secondary"
+        android:textSize="14sp" />
 </LinearLayout>

@@ -1,5 +1,4 @@
 <resources>
-    <string name="dream_place">Chennai</string>
     <!-- Weather line after the temperature and icon, e.g. "Haze · Chennai". -->
     <string name="dream_weather_line">%1$s · %2$s</string>
 </resources>

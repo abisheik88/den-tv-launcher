@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Your setup. Change these, then rebuild and install (./install-den.sh).
+
+    The screensaver's weather: the city name shown on screen and its coordinates (decimal degrees), sent to
+    Open-Meteo (no account, no key) while the screensaver runs. Find coordinates on any map site.
+-->
+<resources>
+    <string name="den_weather_city" translatable="false">Chennai</string>
+    <string name="den_weather_latitude" translatable="false">13.08</string>
+    <string name="den_weather_longitude" translatable="false">80.27</string>
+</resources>

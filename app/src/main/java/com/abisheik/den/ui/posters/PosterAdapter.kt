@@ -100,6 +100,8 @@ class PosterAdapter(
         private val progress: View = view.findViewById(R.id.progress)
         private val progressFill: View = view.findViewById(R.id.progressFill)
         private val label: TextView = view.findViewById(R.id.label)
+        private val labelFocused = view.context.getColor(R.color.den_text)
+        private val labelRest = view.context.getColor(R.color.den_text_secondary)
 
         private val posterW = view.resources.getDimensionPixelSize(R.dimen.den_poster_w)
         private val posterH = view.resources.getDimensionPixelSize(R.dimen.den_poster_h)
@@ -140,7 +142,8 @@ class PosterAdapter(
             }
             view.setOnFocusChangeListener { _, focused ->
                 FocusAnim.scale(card, focused, FocusAnim.POSTER_SCALE)
-                label.animate().alpha(if (focused) 1f else 0f).setDuration(FocusAnim.duration(label)).start()
+                // The title is always shown under the card: white on the focused card, softer on the others.
+                label.setTextColor(if (focused) labelFocused else labelRest)
             }
         }
 
@@ -309,7 +312,8 @@ class PosterAdapter(
             card.scaleY = 1f
             card.translationZ = 0f
             label.animate().cancel()
-            label.alpha = 0f
+            label.alpha = 1f
+            label.setTextColor(labelRest)
         }
 
         fun recycle() {

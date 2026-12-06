@@ -29,7 +29,8 @@ data class StoreData(
 ) {
     companion object {
         const val MAX_RECENTS = 10
-        const val DEFAULT_NAME = "Abisheik"
+        /** Blank greets without a name; set it on the TV in Launcher settings, Greeting name. */
+        const val DEFAULT_NAME = ""
         /** The user's choice (2026-12-05): no Crunchyroll in Continue watching. */
         val DEFAULT_RESUME_HIDDEN = setOf("com.crunchyroll.crunchyroid")
         val DEFAULT_DOCK = listOf(

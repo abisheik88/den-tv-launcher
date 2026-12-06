@@ -50,7 +50,7 @@ core-ktx 1.13.1, coroutines 1.8.1, Coil 2.7.0, Palette 1.0.0, JUnit 4, org.json 
   - No polling, no background services, no work while Den is stopped.
   - Decode images at view size. Use DiffUtil (`ListAdapter`) and stable keys.
   - Don't allocate in `onBindViewHolder` hot paths beyond what binding needs.
-- **The TV** (`10.160.27.206:5555`, via `adb -s 10.160.27.206:5555`) is shared.
+- **The TV** (`<tv-ip>:5555`, via `adb -s <tv-ip>:5555`) is shared.
   - Tasks may run only read-only queries: `shell dumpsys …`, `shell cmd package resolve-activity …`,
     `shell content query …`, `shell getprop …`.
   - No `input`, no `am start`, no `install`, no `pm`, no `settings put`, no screenshots. The lead does all

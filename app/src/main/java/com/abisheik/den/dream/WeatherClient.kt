@@ -1,5 +1,7 @@
 package com.abisheik.den.dream
 
+import com.abisheik.den.R
+
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -8,11 +10,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Chennai's current weather from Open-Meteo (no key, no account), with the last good result cached in
+ * The configured city's current weather (res/values/den_config.xml) from Open-Meteo (no key, no account), with the last good result cached in
  * SharedPreferences. Only the screensaver calls it: at dream start and every 30 minutes while dreaming.
  */
 class WeatherClient(context: Context) {
     private val app = context.applicationContext
+    /** The place from res/values/den_config.xml. */
+    private val url = forecastUrl(
+        app.getString(R.string.den_weather_latitude),
+        app.getString(R.string.den_weather_longitude),
+    )
     private val prefs by lazy { app.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
     /** The cached reading, fresh or not (the caller applies [WeatherRules.isFresh]). */
@@ -41,7 +48,7 @@ class WeatherClient(context: Context) {
     private fun get(): String? {
         var conn: HttpURLConnection? = null
         return try {
-            conn = (URL(URL_CHENNAI).openConnection() as HttpURLConnection).apply {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
                 requestMethod = "GET"
@@ -64,8 +71,10 @@ class WeatherClient(context: Context) {
     }
 
     companion object {
-        const val URL_CHENNAI = "https://api.open-meteo.com/v1/forecast?latitude=13.08&longitude=80.27" +
-            "&current=temperature_2m,weather_code,is_day&timezone=auto"
+        /** Open-Meteo's current weather for a place (decimal degrees). */
+        fun forecastUrl(latitude: String, longitude: String): String =
+            "https://api.open-meteo.com/v1/forecast?latitude=${latitude.trim()}&longitude=${longitude.trim()}" +
+                "&current=temperature_2m,weather_code,is_day&timezone=auto"
         private const val TIMEOUT_MS = 10_000
         private const val MAX_BYTES = 64 * 1024
         private const val PREFS = "dream_weather"
