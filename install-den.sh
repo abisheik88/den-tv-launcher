@@ -4,7 +4,7 @@
 #   ./install-den.sh <tv-ip>            or: TV_HOST=<tv-ip> ./install-den.sh
 #
 # Steps: unit tests + release build, install, grant permissions (TV listings for Continue watching; location only
-# so Android shows the Wi-Fi name), compile ahead of time, make Den the Home, press Home and check Den is really
+# so Android shows the Wi-Fi name), turn on the hold-Home-for-Wi-Fi service, compile ahead of time, make Den the Home, press Home and check Den is really
 # in front. If it isn't, the old launcher (com.gathin.tvhome) is made Home again and the script stops.
 # Nothing is disabled or uninstalled. The old launcher stays installed as the fallback. Switch back any time:
 #   adb -s <tv-ip>:5555 shell cmd package set-home-activity --user 0 com.gathin.tvhome/.MainActivity
@@ -34,6 +34,16 @@ echo "== install"
 adb -s "$DEV" install -r "$APK"
 tv pm grant "$PKG" android.permission.READ_TV_LISTINGS
 tv pm grant "$PKG" android.permission.ACCESS_FINE_LOCATION
+# Hold Home for two seconds to open the Wi-Fi picker (an accessibility service that watches only Home).
+# Added to any services already on, never replacing them.
+SVC="$PKG/$PKG.system.HomeHoldService"
+ON="$(tv settings get secure enabled_accessibility_services | tr -d '\r')"
+case ":$ON:" in
+  *":$SVC:"*) ;;
+  ":null:"|"::") tv settings put secure enabled_accessibility_services "$SVC" ;;
+  *) tv settings put secure enabled_accessibility_services "$ON:$SVC" ;;
+esac
+tv settings put secure accessibility_enabled 1
 tv cmd package compile -m speed -f "$PKG" >/dev/null
 
 echo "== make Den the Home"

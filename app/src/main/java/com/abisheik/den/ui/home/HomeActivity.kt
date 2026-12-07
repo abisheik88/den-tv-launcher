@@ -139,6 +139,7 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
 
     override fun onStart() {
         super.onStart()
+        backPress.reset()
         topBar.start()
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -368,6 +369,8 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
 
     // ---- Remote ----
 
+    private val backPress = com.abisheik.den.system.KeyPress(KeyEvent.KEYCODE_BACK)
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (moveMode.onKey(event)) return true // D2: a moving tile owns Left/Right/Up/Down/OK/Back.
         // The remote's gear button opens the TV's Settings.
@@ -379,7 +382,8 @@ class HomeActivity : Activity(), TileCallbacks, PosterCallbacks {
             KeyEvent.KEYCODE_BACK -> {
                 // Home never closes. Like Google TV: Back goes to the first tile of the first row; Back again there
                 // starts the screensaver (the TV's own power settings then turn it off after its idle time).
-                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                // Only a Back pressed here counts: leaving another app with Back must not start the screensaver.
+                if (backPress.onKey(event.keyCode, event.action, event.repeatCount, event.isCanceled)) {
                     if (atFirstTile()) startScreensaver() else goToTop()
                 }
                 return true

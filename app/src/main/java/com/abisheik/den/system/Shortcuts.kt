@@ -21,6 +21,14 @@ object Shortcuts {
 
     fun wifi(context: Context) = settingsPage(context, Intent(Settings.ACTION_WIFI_SETTINGS))
 
+    /** TV Settings' "Select your Wi-Fi network" picker: every nearby network down the right side. */
+    const val WIFI_PICKER = "com.android.net.wifi.SETUP_WIFI_NETWORK"
+
+    /** Opens the Wi-Fi picker, or the Wi-Fi settings page if this TV has no picker. */
+    fun wifiPicker(context: Context) {
+        if (!tryStart(context, Intent(WIFI_PICKER).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK))) wifi(context)
+    }
+
     fun settings(context: Context) = settingsPage(context, Intent(Settings.ACTION_SETTINGS))
 
     /** Android's Bluetooth settings; Google TV has no screen for that action, so its accessories page instead. */
