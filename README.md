@@ -46,7 +46,7 @@ made with plain Android Views, no background services and no telemetry, built to
 | **Groups** | Your own rows of apps, e.g. "Anime". |
 | **Screensaver** | Your pictures with a slow cinematic zoom and crossfade, a large clock and date, and the current weather (with a moon at night). The text swaps sides with each picture so nothing burns in. |
 | **Like Google TV** | Back on Home goes to the first tile; Back again starts the screensaver. The TV's own power settings then turn it off. |
-| **Wi-Fi in two seconds** | Hold Home for two seconds, in any app, to open the TV's Wi-Fi picker and switch networks. |
+| **Quick Wi-Fi switch** | The Wi-Fi button opens the TV's network picker: choose a network and you're on it. Hold OK on it for the full network settings. |
 
 ## Screenshots
 
@@ -74,7 +74,6 @@ made with plain Android Views, no background services and no telemetry, built to
 | Hold OK | The tile's menu: Open, Move, Pin to Your apps, Add to group, Hide, App info, Uninstall |
 | Back | Jump to the first tile; Back again starts the screensaver |
 | Home | Back to Home, at the top |
-| Hold Home 2 s | The TV's Wi-Fi picker, from any app. Pick a network; Back closes it |
 | Volume, mute, mic, Input, Netflix, numbers | Untouched: they go to the TV as usual |
 
 Move mode (from the menu): ◀ ▶ move the tile live, OK or Back drops it.
@@ -157,10 +156,6 @@ Den has **no analytics, no accounts and no background services**. Network use is
 | `INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` | The requests above; the Wi-Fi button's network name |
 | `ACCESS_FINE_LOCATION` | Only so Android reveals the Wi-Fi network name to the Wi-Fi button. No location is read |
 | `QUERY_ALL_PACKAGES` | List every installed app |
-| Accessibility service *Den: hold Home for Wi-Fi* | Notice Home held for two seconds. It sees key presses only, never the screen, consumes no key and sends nothing anywhere. `install-den.sh` turns it on; turn it off in Settings → Accessibility |
-
-**Why an accessibility service?** Android sends a held Home to the stock Google TV home's dashboard and lets no other app
-take it over. Watching key presses is the only way for a launcher to notice the hold everywhere.
 
 ## Performance
 
@@ -188,6 +183,9 @@ while Home is stopped.
   works.
 - **Switching Wi-Fi** goes through the TV's own picker: Android lets only system apps join a network, so Den opens the
   picker rather than drawing its own list.
+- **Holding Home** can't open anything from a launcher. Android gives a held Home only to the stock Google TV home, and
+  the one workaround, an accessibility service that screens every key, stops held buttons from repeating, which breaks
+  the volume ramp. Den's Wi-Fi button opens the picker instead.
 - **Opening a title in an app** (Nuvio, JioHotstar) may show that app's own "Who's watching?" screen first.
 - Tested on one TV, a Sony BRAVIA BF1. Other Android TV / Google TV sets should work, but vendor details (inputs, Quick
   panel pages) can differ.

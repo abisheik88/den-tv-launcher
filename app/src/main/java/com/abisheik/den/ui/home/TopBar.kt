@@ -59,7 +59,8 @@ class TopBar(private val activity: Activity, root: View) {
         val (search, inputs, wifiPill, bluetooth, settings) = pills
         search.setOnClickListener { activity.startActivity(Intent(activity, SearchActivity::class.java)) }
         inputs.setOnClickListener { InputsPanel(activity).show() }
-        wifiPill.setOnClickListener { Shortcuts.wifi(activity) }
+        // OK: the Wi-Fi picker (switch networks). Hold OK: the full network settings page.
+        wifiPill.setOnClickListener { Shortcuts.wifiPicker(activity) }
         wifiPill.setOnLongClickListener { Shortcuts.wifi(activity); true }
         bluetooth.setOnClickListener { Shortcuts.bluetooth(activity) }
         settings.setOnClickListener { QuickPanel(activity) { openLauncherSettings() }.show() }

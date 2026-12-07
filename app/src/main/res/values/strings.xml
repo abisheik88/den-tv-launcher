@@ -2,7 +2,5 @@
     <!-- Shared strings only. Each area keeps its own strings_<area>.xml so parallel work never collides. -->
     <string name="app_name">Den</string>
     <string name="not_available">Not available on this TV</string>
-    <string name="home_hold_label">Den: hold Home for Wi-Fi</string>
-    <string name="home_hold_description">Hold the remote\'s Home button for two seconds to open the Wi-Fi picker. Den watches only the Home button, reads nothing on screen and passes every press on to the TV.</string>
     <string name="den_done">Done</string>
 </resources>
